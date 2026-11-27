@@ -1,0 +1,37 @@
+# Actual verification record
+
+Date: 24 November 2026 (user timezone America/Bogota).
+
+* Complete 779-line specification read before source creation; both supplied copies have the same size and were preserved.
+* Inspected Downloads and applicable ancestor instruction paths; no existing ASR project found.
+* Initial CIM/Python/WSL checks inside sandbox failed (access restrictions / inaccessible Windows Python alias). Read-only hardware/WSL checks outside sandbox succeeded. Ubuntu 26.04, 8 logical CPUs, about 7.7 GiB WSL RAM, CPU PyTorch.
+* Installed Ubuntu audio/build prerequisites and isolated Python dependencies. Exact environment is captured by `python -m scripts.health > logs/environment.json`; reproducible installed versions are in requirements.lock.
+* `python -m pytest -q tests/unit` completed: **31 passed in 196.08 seconds**. This included real Adam updates on generated one-batch DAE/speaker fixtures, not corpus training or ASR quality tests. Raw output: `logs/unit_initial.log`.
+* `node --check app/static/app.js` completed with exit 0.
+* First Kaldi build failed: sph2pipe 2.5 under GCC 15 C23 default rejected `word_get(fpin)`. Retried using GNU C11. First log: `logs/kaldi_build.log`; retry: `logs/kaldi_build_retry.log`. Do not infer a completed Kaldi build without the final executable checks.
+* Expanded tests initially stalled during imports/I/O on WSL's NTFS mount. Process diagnostics showed wait channel `p9_client_rpc`. That attempt was interrupted for a Linux-cache rerun; do not count it as a pass.
+* Mini train download is real and resumable. Publisher checksum/extraction completion and counts are recorded only by the download/preparation manifests, not this narrative.
+
+Later checks/results will be appended after their actual completion. Marked integration tests skip explicitly when real bundles or held-out speech are absent. No training WER, DER, speaker count accuracy, SNR improvement or fabricated transcript is reported here.
+
+## Status checked 25 November 2026
+
+### Resumed verification
+
+After fixing hum generation, the generated-noise split audit passes (6 train, 6 dev, 2 test recordings). The previous files remain separate under the original directory; new files use generated_noise_v2. Full speech preparation passed: 1,427 train utterances / 26 speakers, 1,089 dev utterances / 26 different speakers, and 92 test utterances / 2 held-out speakers. Ten actual licensed-speech conversations were generated per split.
+
+The complete test rerun using Linux-native package storage completed: **40 passed, 1 skipped in 22.75 seconds**. The skip is the real-model integration test; trained bundles remain unavailable. The prior API failure is resolved by moving spectrogram rendering out of job completion and into its requested endpoint. No timeout threshold was increased.
+
+Kaldi setup now uses an immutable script snapshot, avoiding read-offset corruption when source files change during a build. The restarted build passed setup/configuration and reached compilation, where `lapacke.h` was missing. LAPACKE is now an explicit setup prerequisite and link dependency. Compilation must still finish before any ASR training claim.
+
+The older failure record below is preserved as history, rather than overwritten as if those attempts succeeded.
+
+The project is NOT complete. Latest focused API/storage run: **7 passed, 1 failed** in 669.68 seconds. The failing test is `test_real_worker_silence_partial_and_reference_privacy`; inspect `logs/tests_api.log`. The previous 31-test unit run remains a separate initial result, not proof that the final source passes the complete suite.
+
+Mini train/dev, vocabulary, lexicon and small trigram resources were downloaded, publisher checksums checked where available, and extracted (`logs/download_native.log`). Generated-noise smoke preparation failed its leakage audit: identical audio SHA-256 `4d6c75e5fcd861e827424927575a0afda0a840c2a6bc41ae1f44204a67e9eb97` occurred in train and dev. Do not use that noise split for training. The deterministic hum generator needs split-safe variation or grouping before preparation is rerun.
+
+The Linux-cache Kaldi build completed OpenFst but stopped with `scripts/setup_kaldi.sh: line 22: ons: command not found`. Restart and verify the setup script before acoustic training. No trained DAE, speaker or ASR bundle exists under artifacts; no successful real-speech integrated run or benchmark is established.
+
+Latest lint log reports 14 files reformatted and one error fixed, with zero remaining in that invocation. This does not establish a complete test pass. The two supplied specification copies and repository copy share SHA-256 `fd4f80cf72459f55ba900132d96c80eacc9504cbb228db879029153e40e6fef0`.
+
+The next native dependency installation was NOT executed: automatic approval review could not complete because the account reached its usage limit. The reviewer explicitly said this was a review failure, not an unsafe-action determination. No attempt was made to bypass that review.

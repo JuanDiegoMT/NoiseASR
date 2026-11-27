@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "speechlab"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = ["numpy", "scipy", "soundfile", "torch", "scikit-learn", "fastapi", "uvicorn", "python-multipart", "pydantic>=2", "PyYAML", "webrtcvad-wheels", "jiwer", "pyannote.metrics", "pandas", "matplotlib", "psutil"]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx", "ruff", "mypy"]
+llm = ["transformers", "accelerate"]
+
+[tool.setuptools.packages.find]
+include = ["speechlab*", "app*", "scripts*", "experiments*"]
+
+[tool.setuptools.package-data]
+app = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs real trained models and licensed corpus", "slow: neural sanity training"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

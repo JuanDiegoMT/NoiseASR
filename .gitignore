@@ -1,0 +1,17 @@
+.venv/
+.tools/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+data/
+runtime/
+results/
+kaldi/
+artifacts/*
+!artifacts/kaldi_version.txt
+!artifacts/README.md
+*.egg-info/
+.env
+tests/fixtures/*.wav
+logs/

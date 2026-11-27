@@ -1,0 +1,7 @@
+simulator_enabled: false
+noise_type: white
+snr_db: 5
+sampling_frequency: 16000
+bit_depth: 16
+channel_bandwidth_hz: 8000
+link_snr_db: 20
