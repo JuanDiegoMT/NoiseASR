@@ -1,18 +1,86 @@
 # NoiseASR (SpeechLab)
 
-Local noise-robust continuous English speech research: raw / classical / convolutional denoising enhancement → WebRTC VAD → learned speaker embeddings and clustering → **Kaldi GMM-HMM** → speaker-attributed transcript. Newly trained neural models use **Adam**; Kaldi uses conventional maximum-likelihood re-estimation and alignment.
+Proyecto final de **Teoría de la Información y Sistemas de Comunicación** (2025994, grupo 01, 2026-II).
+Universidad Nacional de Colombia, sede Bogotá, Facultad de Ingeniería. Docente: Oswaldo Rojas Camacho.
 
-**Implementation is under validation. No trained production bundle or measured speech-quality claim is shipped.** Read [milestone status](docs/STATUS.md), [actual verification](docs/VERIFICATION.md), and [decisions](docs/DECISIONS.md). Missing models produce `MODEL_NOT_READY`; there are no production fixture transcripts. The complete [technical specification](NOISE_ROBUST_ASR_PROJECT_SPEC.md) is preserved.
+Autores:
 
-## Environment
+- Juan David Ardila Pacheco ([juardilap@unal.edu.co](mailto:juardilap@unal.edu.co))
+- Juan Diego Mendoza Torres ([jmendozat@unal.edu.co](mailto:jmendozat@unal.edu.co))
 
-Use Ubuntu/WSL2, Python 3.11, a local browser, and one Uvicorn worker. CPU inference is supported. No API key is needed. Tested package versions are in `requirements.lock`; Kaldi's verified source commit is in `artifacts/kaldi_version.txt`. Windows executable aliases are not the project Python.
+NoiseASR es un laboratorio local de diarización y reconocimiento de voz continua en inglés con ruido.
+La misma grabación pasa por tres ramas de mejora y después por la misma cadena de detección de voz,
+agrupamiento de hablantes y reconocimiento **Kaldi GMM-HMM**. Así se mide qué aporta cada rama.
+
+Pregunta de investigación: ¿mejora un autoencoder convolucional de eliminación de ruido la diarización y
+el reconocimiento frente al filtrado clásico, bajo ruido y degradación digital controlados, y con qué costo
+de cómputo y de tasa de transmisión?
+
+## Estado actual
+
+**La implementación está en validación. No hay modelos entrenados ni resultados de reconocimiento medidos.**
+
+| Parte | Estado |
+|---|---|
+| Código de audio, canal, PCM, información y filtros | Escrito y con pruebas unitarias en el equipo original |
+| Autoencoder, modelo de hablante y VAD | Escritos; solo pruebas de gradiente con datos generados |
+| Kaldi | Compilación iniciada; no terminada |
+| Modelos en `artifacts/` | Ninguno |
+| WER, DER y conteo de hablantes | Sin medir |
+| Paquete `speechlab/data/` | **Falta en Git** (ver abajo) |
+
+Sin modelos, el análisis de voz responde `MODEL_NOT_READY` en lugar de inventar texto. El detalle está en
+[estado por etapas](docs/STATUS.md), [registro de verificación](docs/VERIFICATION.md) y
+[decisiones](docs/DECISIONS.md). La [especificación técnica](NOISE_ROBUST_ASR_PROJECT_SPEC.md) completa se conserva.
+
+### Problema conocido: falta `speechlab/data/`
+
+La regla `data/` de [.gitignore](.gitignore) excluye la carpeta de corpus de la raíz, pero también
+excluye el paquete de código `speechlab/data/`. Ese paquete (`manifests`, `librispeech`, `musan`,
+`synthetic`, `ami`) no llegó al repositorio. Lo importan la API, el benchmark, el entrenamiento y varios
+scripts, que fallan con `ModuleNotFoundError: No module named 'speechlab.data'` hasta recuperarlo.
+Los módulos de `speechlab/audio/` no dependen de él.
+
+## Flujo del sistema
+
+```text
+grabación o archivo -> FFmpeg (mono, 16 kHz) -> canal simulado (LTI + ruido + PCM)
+    -> raw | classical | dae
+    -> VAD WebRTC -> embeddings TDNN + agrupamiento coseno -> Kaldi GMM-HMM
+    -> transcripción por hablante (JSON, TXT, RTTM, CSV) -> métricas (WER, DER, cpWER, SNR, RTF)
+```
+
+| Rama | Qué hace |
+|---|---|
+| `raw` | No modifica la señal |
+| `classical` | Butterworth pasa-altos 80 Hz, pasa-banda 100–3800 Hz, notch 60 Hz o máscara FFT ideal |
+| `dae` | Autoencoder convolucional sobre log-STFT (Hann 512, salto 128), entrenado con Adam |
+
+## Temas de la asignatura en el código
+
+| Tema | Uso | Módulo |
+|---|---|---|
+| Energía, potencia y SNR | Mezcla con SNR objetivo y SNR realizada | `speechlab/audio/noise.py`, `information.py` |
+| Sistemas LTI y convolución | Canal por respuesta al impulso | `speechlab/audio/channel.py` |
+| Fourier, DFT y STFT | Espectrogramas y entrada del autoencoder | `speechlab/audio/stft.py` |
+| Filtros ideales y prácticos | Máscara FFT, Butterworth y notch | `speechlab/audio/filters.py` |
+| Muestreo | 4, 8 y 16 kHz con anti-aliasing | `speechlab/audio/channel.py` |
+| PCM | Cuantización de 4, 8 y 16 bits y serialización | `speechlab/audio/pcm.py` |
+| Entropía | Entropía empírica de los índices PCM | `speechlab/audio/information.py` |
+| Capacidad de Shannon | C = B log2(1 + SNR) frente a R = fs·b | `speechlab/audio/information.py` |
+| Viterbi y GMM-HMM | Decodificación Kaldi y ejemplos didácticos | `speechlab/models/kaldi_adapter.py`, `experiments/algorithms/` |
+
+## Entorno
+
+Usar Ubuntu o WSL2, Python 3.11, un navegador local y un solo worker de Uvicorn. Funciona en CPU y no
+necesita claves de API. Las versiones probadas están en `requirements.lock` y el commit de Kaldi en
+`artifacts/kaldi_version.txt`. El Python de Windows no es el Python del proyecto.
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y build-essential git cmake ffmpeg sox libsox-fmt-all \
   libsndfile1 libopenblas-dev liblapacke-dev pkg-config gfortran zlib1g-dev automake autoconf libtool wget unzip python3-venv
-# With Python 3.11 installed:
+# Con Python 3.11 instalado:
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.lock
@@ -21,9 +89,10 @@ python -m scripts.health
 bash scripts/setup_kaldi.sh
 ```
 
-The checked-in lock records installed versions, rather than speculative compatibility. It is for CPython 3.11 on Linux with the CPU PyTorch index. Optional Transformers/LLM dependencies are excluded; the optional summary control is disabled.
+`requirements.lock` registra versiones instaladas para CPython 3.11 en Linux con PyTorch CPU. Las
+dependencias opcionales de Transformers/LLM no se incluyen y el resumen opcional está desactivado.
 
-For this Windows-mounted workspace, an isolated Linux cache avoids the observed slow WSL/NTFS metadata and shared-library reads:
+Si el repositorio está en un disco de Windows montado en WSL, una caché Linux evita lecturas lentas de NTFS:
 
 ```bash
 bash scripts/bootstrap_linux_runtime.sh
@@ -32,11 +101,26 @@ export SPEECHLAB_KALDI_ROOT="$HOME/.cache/speechlab-runtime/kaldi"
 bash scripts/setup_kaldi.sh
 ```
 
-Source remains in this repository; this changes the runtime/build location only. A native Linux checkout is preferable for long training runs. Do not assume WSL's virtual free disk figure is actual host free space. Inspect both `df -h / /mnt/c` before scaling.
+El código sigue en el repositorio; solo cambia dónde se instala y compila. Para entrenamientos largos es
+mejor un clon en el disco Linux. Antes de escalar, revisar el espacio real con `df -h / /mnt/c`.
 
-## Smoke procedure
+## Datos
 
-Run milestones in order; later source modules can be inspected/tested independently, but that does not satisfy an earlier training gate.
+| Corpus | Uso | Licencia |
+|---|---|---|
+| [Mini LibriSpeech (SLR31)](https://openslr.org/31/) | Perfil smoke | CC BY 4.0 |
+| [LibriSpeech (SLR12)](https://openslr.org/12/) | Perfil final | CC BY 4.0 |
+| [Recursos de lenguaje (SLR11)](https://openslr.org/11/) | Léxico y trigrama | Dominio público |
+| [MUSAN (SLR17)](https://openslr.org/17/) | Ruido ambiental (archivo de unos 11 GB) | Ver términos por archivo |
+| [AMI](https://groups.inf.ed.ac.uk/ami/download/) | Reuniones reales (E6) | Licencia del corpus |
+
+Los hablantes de prueba no se usan en entrenamiento ni en desarrollo. El ruido se divide por archivo
+original y una categoría completa queda fuera para prueba. Los corpus van en `data/` y no se suben a Git.
+Detalles en [datos y procedencia](docs/DATA.md).
+
+## Procedimiento smoke
+
+Las etapas van en orden. Escalar al perfil final solo después de pasar smoke.
 
 ```bash
 python -m scripts.download_data --profile smoke --datasets librispeech musan lm
@@ -53,21 +137,31 @@ python -m speechlab.evaluation.benchmark --config configs/smoke.yaml --experimen
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Open [the local page](http://127.0.0.1:8000). Health discloses missing artifacts. Uploads can be inspected while models are unavailable, but voiced analysis fails instead of returning invented speech. Silence and DSP tests are not proof of continuous-speech recognition.
+Abrir [la página local](http://127.0.0.1:8000). El estado de salud muestra los modelos que faltan. Se
+pueden subir archivos sin modelos, pero el análisis de voz falla en vez de devolver texto inventado.
 
-`make setup`, `make data-smoke`, `make train-smoke`, `make test`, `make demo AUDIO=/path/file.wav`, `make benchmark`, `make serve`, and `make health` wrap these commands. Set `PYTHON=/path/to/python` for a Linux-cache environment.
+Atajos: `make setup`, `make data-smoke`, `make train-smoke`, `make test`, `make demo AUDIO=/path/file.wav`,
+`make benchmark`, `make serve` y `make health`. Para la caché Linux, definir `PYTHON=/path/to/python`.
 
-## Training and artifacts
+## Entrenamiento y modelos
 
-All neural CLIs expose `--config`, `--device`, `--seed`, `--resume` (trusted local `last.pt` only), and `--output`. `--max-steps` is an explicitly recorded per-epoch sanity cap, not completion of the full training schedule. Existing inference bundles are not overwritten on a new training invocation. Resume verifies dataset/config hashes and restores model, Adam, scheduler and RNG state. CPU runs use bounded threads.
+Los programas de entrenamiento aceptan `--config`, `--device`, `--seed`, `--resume` (solo `last.pt`
+local de confianza) y `--output`. `--max-steps` es un límite de prueba por época, no el entrenamiento
+completo. Un entrenamiento nuevo no sobrescribe un bundle existente.
 
-DAE: 512-point centered Hann STFT, 128-sample hop, 32768-sample crop, padded 264×264 true convolutional bottleneck, masked L1 log-magnitude loss, noisy phase, exact-length normalized overlap-add. Speaker model: masked 40-mel TDNN, 128-dimensional unit embeddings, training-only classifier, unseen-speaker cosine EER for selection. Per-window mel normalization is identical in training/inference. No held-out speaker ID is a training target.
+- **Autoencoder (dae):** STFT Hann de 512 puntos, salto 128, recortes de 32 768 muestras, entrada
+  264×264, cuello de botella 4:1, pérdida L1 sobre log-magnitud con máscara, fase ruidosa y
+  reconstrucción con la duración exacta. Optimizador Adam.
+- **Hablante:** TDNN sobre 40 bandas mel, vectores unitarios de 128 dimensiones, selección por EER con
+  hablantes no vistos. Optimizador Adam.
+- **Kaldi:** monofonos, alineamiento, trifonos con deltas y grafo con trigrama pequeño. Usa
+  re-estimación de máxima verosimilitud, no Adam.
 
-Kaldi: monophones → train alignment → delta/delta-delta triphones → small trigram graph. Offline inference creates safe turn IDs and MFCC/CMVN/delta features without reference text. CMVN groups all turns for each recording-local predicted speaker. Long turns split at 30 seconds without context. Bundle metadata records the recipe commit, data hashes, feature settings and decoder defaults. Review development scores before freezing final evaluation.
+Se necesitan `artifacts/<profile>/{dae,speaker}/inference.pt`, `training_manifest.json` y
+`artifacts/<profile>/asr/` con `final.mdl`, `tree`, `HCLG.fst`, `words.txt`, `mfcc.conf`, léxico y
+`metadata.json`. Ver la [ficha de modelos](docs/MODEL_CARD.md).
 
-`artifacts/<profile>/{dae,speaker}/inference.pt` and `training_manifest.json`, plus `artifacts/<profile>/asr/` are required. The ASR bundle includes `final.mdl`, `tree`, `HCLG.fst`, `words.txt`, `mfcc.conf`, phone/lexicon files and `metadata.json`. See [model card](docs/MODEL_CARD.md).
-
-## Verification and experiments
+## Pruebas y experimentos
 
 ```bash
 python -m pytest -q -m 'not integration'
@@ -76,12 +170,60 @@ python -m ruff check app speechlab scripts experiments tests
 python -m scripts.dsp_demo
 ```
 
-Fast tests use genuine generated signals and real FFmpeg, SQLite, HTTP routing and neural gradient updates. The marked integration test requires real trained bundles and licensed held-out speech, otherwise it explicitly skips. No corpus download occurs during tests. See [browser checklist](docs/DEMO.md) for the hardware microphone/permission gate.
+La prueba de integración necesita modelos entrenados y voz con licencia; sin ellos se omite. Las pruebas
+no descargan corpus. La demostración DSP usa senos sintéticos y no dice nada del reconocimiento.
 
-Benchmarks save exact configuration, package/model/dataset hashes, branch-level attempts, failures, aggregate error counts, paired recording bootstrap intervals and generated figures under ignored `results/`. `--turns predicted|oracle|both` keeps oracle ablations separate. No-reference rates stay null. The standalone DSP demonstration uses synthetic sinusoids and makes no ASR performance claim. [Experiment scope and remaining work](docs/EXPERIMENTS.md) are explicit.
+| ID | Condición | Salidas |
+|---|---|---|
+| E0 | Voz limpia, 16 kHz, 16 bits | WER, DER, conteo |
+| E1 | Ruido blanco, zumbido y ambiental; −10 a 30 dB | WER, DER, ΔSNR, RTF |
+| E2 | Ruido y hablantes no vistos | Generalización |
+| E3 | fs 4, 8 y 16 kHz × b 4, 8 y 16 | Tasa, entropía, WER |
+| E4 | Distorsión LTI selectiva | Respuesta, WER, DER |
+| E5 | Barrido teórico de B y SNR del enlace | Capacidad frente a tasa PCM |
+| E6 | Reuniones AMI | WER, DER, cpWER |
+| E8 | Solapamiento y turnos cortos | Límites |
 
-Final-profile training/experiments are gated on actual smoke validation. Downloading larger corpora before smoke passes is unnecessary. Use separate final manifests and inspect host disk, RAM, and expected training cost first.
+Primero `E0 --limit 1`, luego 10 grabaciones smoke en E0, E1 y E3. Los resultados se guardan en
+`results/<run_id>/` (ignorado por Git) con configuración, versiones, hashes, `per_recording.csv`,
+`aggregate.csv`, `failures.json` y figuras. Sin referencia, WER, DER y SNR quedan nulos.
+Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navegador en [demostración](docs/DEMO.md).
 
-## Privacy
+## Informe del proyecto
 
-Local only; bind `127.0.0.1`. Jobs default to 24-hour retention. Corrections are separate immutable reference revisions. Contributions require a separate unchecked permission checkbox, are copied into a pending review queue, and never trigger training. Deleting a job preserves a separately consented contribution until withdrawal. Withdrawal deletes its local audio/annotation copy; previously trained weights may require retraining. Do not store private recordings, embeddings, datasets, results or checkpoints in Git. See [privacy details](docs/PRIVACY.md).
+- [Preinforme en Word](docs/Preinforme_Proyecto_Final_NoiseASR.docx), versión del 28 de noviembre de 2026.
+- Las figuras y cifras se generan con `docs/informe/generar_figuras_preinforme.py` a partir de
+  `speechlab/audio`. Cada cifra queda en [trazabilidad.json](docs/informe/trazabilidad.json).
+- El documento se construye con `docs/informe/generar_preinforme.py` sobre la plantilla UNAL.
+
+```powershell
+python docs/informe/generar_figuras_preinforme.py
+python docs/informe/generar_preinforme.py --sobrescribir
+powershell -File docs/informe/revisar_word.ps1 -Pdf
+```
+
+Esto requiere Windows con Word, `numpy`, `scipy`, `soundfile`, `matplotlib`, `python-docx` y `lxml`.
+Los controles del preinforme son sintéticos: no son mediciones con voz.
+
+## Organización
+
+| Carpeta | Contenido |
+|---|---|
+| `app/` | API FastAPI, cola SQLite y página de grabación |
+| `speechlab/audio/` | E/S, ruido, filtros, STFT, PCM, información y canal |
+| `speechlab/models/` | Autoencoder, modelo de hablante, VAD y adaptador Kaldi |
+| `speechlab/inference/` | Diarización y tubería de tres ramas |
+| `speechlab/training/` | Entrenamiento con Adam |
+| `speechlab/evaluation/` | Métricas, benchmark y reportes |
+| `scripts/` | Descarga, preparación, Kaldi, validación y demostración |
+| `configs/` | Perfiles `smoke` y `final` |
+| `experiments/algorithms/` | GMM y Viterbi didácticos |
+| `tests/` | Pruebas unitarias y de integración |
+| `docs/` | Estado, verificación, decisiones, datos, privacidad e informe |
+
+## Privacidad
+
+Todo es local; el servidor escucha en `127.0.0.1`. Los trabajos se borran a las 24 horas por defecto.
+Las correcciones se guardan como revisiones aparte. Aportar audio al conjunto local requiere una casilla
+de permiso separada y revisión humana, y nunca dispara un entrenamiento. No subir grabaciones privadas,
+embeddings, corpus, resultados ni checkpoints a Git. Ver [privacidad](docs/PRIVACY.md).

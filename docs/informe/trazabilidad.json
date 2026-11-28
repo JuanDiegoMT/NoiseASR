@@ -1,0 +1,222 @@
+{
+  "generado": "2026-11-28T18:04:39",
+  "entorno": {
+    "commit": "4c861fc",
+    "python": "3.14.3",
+    "sistema": "Windows-10-10.0.19045-SP0",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "matplotlib": "3.11.2",
+    "nota": "Entorno Windows de documentación, no el entorno fijado en requirements.lock."
+  },
+  "ruidos": {
+    "funcion": "speechlab.audio.noise.generate_noise",
+    "muestras": 65536,
+    "normalizacion": "potencia unitaria",
+    "welch_nperseg": 4096,
+    "datos": {
+      "white": {
+        "pendiente_dB_por_decada_100_4000Hz": 0.17,
+        "pico_Hz": 839.84375
+      },
+      "pink": {
+        "pendiente_dB_por_decada_100_4000Hz": -9.83,
+        "pico_Hz": 3.90625
+      },
+      "hum": {
+        "pendiente_dB_por_decada_100_4000Hz": -87.71,
+        "pico_Hz": 58.59375
+      },
+      "impulsive": {
+        "pendiente_dB_por_decada_100_4000Hz": 0.05,
+        "pico_Hz": 3957.03125
+      }
+    }
+  },
+  "filtros": {
+    "funciones": [
+      "speechlab.audio.filters.filter_sos",
+      "speechlab.audio.filters.apply_classical"
+    ],
+    "ganancia_dB": {
+      "highpass": {
+        "50": -16.43,
+        "60": -10.41,
+        "80": -3.01,
+        "100": -0.67,
+        "1000": -0.0,
+        "3800": -0.0,
+        "6000": 0.0
+      },
+      "bandpass": {
+        "50": -24.66,
+        "60": -18.29,
+        "80": -8.66,
+        "100": -3.01,
+        "1000": -0.0,
+        "3800": -3.01,
+        "6000": -33.99
+      },
+      "notch": {
+        "50": -0.04,
+        "60": -224.39,
+        "80": -0.01,
+        "100": -0.0,
+        "1000": -0.0,
+        "3800": -0.0,
+        "6000": -0.0
+      }
+    },
+    "energia_fuera_de_5ms_pct": {
+      "ideal": 0.535,
+      "bandpass_filtfilt": 0.065
+    }
+  },
+  "stft_y_snr": {
+    "funciones": [
+      "speechlab.audio.noise.mix_noise",
+      "speechlab.audio.filters.apply_classical",
+      "scipy.signal.stft (Hann 512, salto 128; mismos parámetros que stft.py)"
+    ],
+    "senal": "armónica sintética f0 = 150 Hz, 20 armónicos, 2 s, pico 0,5 (no es voz)",
+    "casos": {
+      "hum_0dB_notch": {
+        "snr_objetivo_dB": 0,
+        "snr_realizada_dB": -0.0,
+        "snr_entrada_dB": -0.0,
+        "snr_salida_dB": 4.9024,
+        "ganancia_comun": 1.0
+      },
+      "hum_0dB_highpass": {
+        "snr_objetivo_dB": 0,
+        "snr_realizada_dB": -0.0,
+        "snr_entrada_dB": -0.0,
+        "snr_salida_dB": 5.0959,
+        "ganancia_comun": 1.0
+      },
+      "white_5dB_bandpass": {
+        "snr_objetivo_dB": 5,
+        "snr_realizada_dB": 5.0,
+        "snr_entrada_dB": 5.0,
+        "snr_salida_dB": 8.6603,
+        "ganancia_comun": 1.0
+      },
+      "pink_5dB_bandpass": {
+        "snr_objetivo_dB": 5,
+        "snr_realizada_dB": 5.0,
+        "snr_entrada_dB": 5.0,
+        "snr_salida_dB": 11.7205,
+        "ganancia_comun": 1.0
+      }
+    },
+    "error_max_snr_realizada_dB": 5.318728076757994e-07,
+    "pares_snr_probados": 20
+  },
+  "pcm": {
+    "funciones": [
+      "speechlab.audio.pcm.quantize",
+      "speechlab.audio.pcm.serialize",
+      "speechlab.audio.information.entropy"
+    ],
+    "filas": [
+      {
+        "bits": 4,
+        "niveles": 16,
+        "sqnr_seno_dB": 24.451,
+        "sqnr_teorica_dB": 24.925,
+        "recortes": 0,
+        "entropia_seno": 3.9248,
+        "entropia_armonica": 2.4561,
+        "bits_serializados_2s": 128000
+      },
+      {
+        "bits": 8,
+        "niveles": 256,
+        "sqnr_seno_dB": 48.886,
+        "sqnr_teorica_dB": 49.005,
+        "recortes": 0,
+        "entropia_seno": 7.606,
+        "entropia_armonica": 5.2994,
+        "bits_serializados_2s": 256000
+      },
+      {
+        "bits": 16,
+        "niveles": 65536,
+        "sqnr_seno_dB": 97.123,
+        "sqnr_teorica_dB": 97.165,
+        "recortes": 0,
+        "entropia_seno": 12.891,
+        "entropia_armonica": 9.809,
+        "bits_serializados_2s": 512000
+      }
+    ],
+    "tasas_bps": {
+      "4k_4b": 16000,
+      "4k_8b": 32000,
+      "4k_16b": 64000,
+      "8k_4b": 32000,
+      "8k_8b": 64000,
+      "8k_16b": 128000,
+      "16k_4b": 64000,
+      "16k_8b": 128000,
+      "16k_16b": 256000
+    },
+    "aliasing_5kHz_a_8kHz": {
+      "pico_sin_filtro_Hz": 3000.0,
+      "atenuacion_con_resample_poly_dB": -57.53
+    }
+  },
+  "capacidad": {
+    "funcion": "speechlab.audio.information.capacity",
+    "C_8kHz_20dB_bps": 53265.69186201436,
+    "C_formula_directa_bps": 53265.691862014355,
+    "diferencia_bps": 7.275957614183426e-12,
+    "casos": [
+      {
+        "B_Hz": 8000,
+        "snr_enlace_dB": 20,
+        "R_bps": 256000,
+        "C_bps": 53265.692,
+        "R_sobre_C": 4.8061,
+        "factible_en_principio": false
+      },
+      {
+        "B_Hz": 8000,
+        "snr_enlace_dB": 20,
+        "R_bps": 64000,
+        "C_bps": 53265.692,
+        "R_sobre_C": 1.2015,
+        "factible_en_principio": false
+      },
+      {
+        "B_Hz": 16000,
+        "snr_enlace_dB": 30,
+        "R_bps": 256000,
+        "C_bps": 159475.62,
+        "R_sobre_C": 1.6053,
+        "factible_en_principio": false
+      },
+      {
+        "B_Hz": 16000,
+        "snr_enlace_dB": 30,
+        "R_bps": 64000,
+        "C_bps": 159475.62,
+        "R_sobre_C": 0.4013,
+        "factible_en_principio": true
+      },
+      {
+        "B_Hz": 4000,
+        "snr_enlace_dB": 10,
+        "R_bps": 32000,
+        "C_bps": 13837.726,
+        "R_sobre_C": 2.3125,
+        "factible_en_principio": false
+      }
+    ]
+  },
+  "senal_armonica_estadisticas": {
+    "energy": 1055.388029,
+    "power": 0.032981,
+    "peak": 0.5
+  }
+}

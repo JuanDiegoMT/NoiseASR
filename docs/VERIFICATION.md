@@ -35,3 +35,12 @@ The Linux-cache Kaldi build completed OpenFst but stopped with `scripts/setup_ka
 Latest lint log reports 14 files reformatted and one error fixed, with zero remaining in that invocation. This does not establish a complete test pass. The two supplied specification copies and repository copy share SHA-256 `fd4f80cf72459f55ba900132d96c80eacc9504cbb228db879029153e40e6fef0`.
 
 The next native dependency installation was NOT executed: automatic approval review could not complete because the account reached its usage limit. The reviewer explicitly said this was a review failure, not an unsafe-action determination. No attempt was made to bypass that review.
+
+## Documentation check — 28 November 2026
+
+Fresh clone at `4c861fc`, branch `docs/readme-preinforme`, Windows 11 host with about 1 GB free memory.
+
+* `speechlab/data/` is absent from Git. `git check-ignore -v speechlab/data/x.py` reports `.gitignore:7:data/`: the unanchored rule meant for the corpus folder also hides this source package. Seventeen tracked files import `speechlab.data` (API, pipeline, benchmark, training, scripts, integration test). `python -c "import speechlab.data"` fails with `ModuleNotFoundError`.
+* Read-only search for an original copy found nothing: `C:\Users\Asus ROG\Downloads` (depth 4) and WSL `Ubuntu-24.04` under `~`, `/opt`, `/srv` (depth 7) contain no `speechlab/data` directory or `manifests.py`. `~/.cache/speechlab-runtime` does not exist in that WSL. DECISIONS.md describes the original environment as Ubuntu 26.04, so the copy is likely on the machine where the code was written.
+* `scripts.health` and the unit tests were NOT run here: the Windows Python 3.14 has no PyTorch, this WSL has no project environment, and memory was critically low. The 40-pass record above remains from the original environment.
+* Synthetic DSP controls for the pre-report ran with Windows Python 3.14.3, NumPy 2.5.4, SciPy 1.18.1 (`docs/informe/generar_figuras_preinforme.py`). They call `speechlab.audio` noise, filter, PCM and information functions on generated signals; the realized-SNR error was at most 5.3e-7 dB over 20 target/noise pairs. Values are in `docs/informe/trazabilidad.json`. These are not ASR or diarization results.
