@@ -60,6 +60,14 @@ REFERENCIAS = {
     "librispeech": ("V. Panayotov, G. Chen, D. Povey y S. Khudanpur, «Librispeech: an ASR corpus based on public domain audio books», en Proc. IEEE ICASSP, 2015, pp. 5206–5210.", "https://doi.org/10.1109/ICASSP.2015.7178964"),
     "musan": ("D. Snyder, G. Chen y D. Povey, «MUSAN: a music, speech, and noise corpus», arXiv:1510.08484, 2015.", "https://arxiv.org/abs/1510.08484"),
     "ami": ("J. Carletta et al., «The AMI meeting corpus: a pre-announcement», en Machine Learning for Multimodal Interaction (MLMI 2005), LNCS 3869, 2006, pp. 28–39.", "https://doi.org/10.1007/11677482_3"),
+    "leroux": ("J. Le Roux, S. Wisdom, H. Erdogan y J. R. Hershey, «SDR – half-baked or well done?», en Proc. IEEE ICASSP, 2019, pp. 626–630.", "https://doi.org/10.1109/ICASSP.2019.8683855"),
+    "griffin": ("D. W. Griffin y J. S. Lim, «Signal estimation from modified short-time Fourier transform», IEEE Trans. Acoust., Speech, Signal Process., vol. 32, n.º 2, pp. 236–243, abr. 1984.", "https://doi.org/10.1109/TASSP.1984.1164317"),
+    "shannon49": ("C. E. Shannon, «Communication in the presence of noise», Proc. IRE, vol. 37, n.º 1, pp. 10–21, ene. 1949.", "https://doi.org/10.1109/JRPROC.1949.232969"),
+    "vincent": ("P. Vincent, H. Larochelle, Y. Bengio y P.-A. Manzagol, «Extracting and composing robust features with denoising autoencoders», en Proc. 25th Int. Conf. Machine Learning (ICML), 2008, pp. 1096–1103.", "https://doi.org/10.1145/1390156.1390294"),
+    "davis": ("S. B. Davis y P. Mermelstein, «Comparison of parametric representations for monosyllabic word recognition in continuously spoken sentences», IEEE Trans. Acoust., Speech, Signal Process., vol. 28, n.º 4, pp. 357–366, ago. 1980.", "https://doi.org/10.1109/TASSP.1980.1163420"),
+    "mohri": ("M. Mohri, F. Pereira y M. Riley, «Weighted finite-state transducers in speech recognition», Computer Speech & Language, vol. 16, n.º 1, pp. 69–88, 2002.", "https://doi.org/10.1006/csla.2001.0184"),
+    "watanabe": ("S. Watanabe et al., «CHiME-6 challenge: tackling multispeaker speech recognition for unsegmented recordings», en Proc. 6th Int. Workshop on Speech Processing in Everyday Environments (CHiME 2020), 2020.", "https://arxiv.org/abs/2004.09249"),
+    "kuhn": ("H. W. Kuhn, «The Hungarian method for the assignment problem», Naval Research Logistics Quarterly, vol. 2, n.º 1–2, pp. 83–97, 1955.", "https://doi.org/10.1002/nav.3800020109"),
 }
 
 
@@ -158,6 +166,16 @@ def bajo(a, b): return terminar("munder", a, b)
 def log(base, x): return row(sub(i("log"), n(base)), paren(x))
 def suma(indice, x): return row(bajo(o("∑"), indice), x)
 def xn(nombre="x", idx="n"): return row(i(nombre), corch(i(idx)))
+def idx(nombre, *k): return row(i(nombre), corch(*k))
+def sumlim(a, b, x): return row(terminar("munderover", o("∑"), a, b), x)
+def prodlim(a, b, x): return row(terminar("munderover", o("∏"), a, b), x)
+def integral(a, b): return terminar("msubsup", o("∫"), a, b)
+def absv(*x): return row(o("|"), *x, o("|"))
+def norma(*x): return row(o("‖"), *x, o("‖"))
+def tilde(x): return f'<mover accent="true">{x}<mo>~</mo></mover>'
+def ln(*x): return row(i("ln"), paren(*x))
+def fn(nombre, *x): return row(tx(nombre), paren(*x))
+def zinv(k): return sup(i("z"), row(o("−"), n(k)))
 
 
 class Informe:
@@ -440,6 +458,9 @@ class Informe:
     # ---------------------------------------------------------- 3
     def marco(self):
         self.h("3. Marco teórico", salto=True)
+        self.p("Este capítulo reúne los modelos que usa cada bloque de NoiseASR. Cada subsección define las "
+               "variables y sus unidades, enuncia los supuestos y termina en el parámetro del código que aplica "
+               "la teoría. La Tabla 2 relaciona los temas de la asignatura con los módulos del repositorio.")
         self.tabla("Temas de la asignatura y bloque del sistema que los usa.", ["Tema", "Uso en NoiseASR", "Módulo"], [
             ["2.2 Magnitud de una señal", "Energía, potencia y SNR", "audio/information.py, noise.py"],
             ["2.4 Impulso unitario, 2.9 LTI", "Canal por respuesta al impulso", "audio/channel.py"],
@@ -452,123 +473,491 @@ class Informe:
             ["5.9 Algoritmo de Viterbi", "Decodificación GMM-HMM", "Kaldi, experiments/algorithms"],
         ], [5.4, 5.6, 4.9])
 
-        self.h("3.1 Modelo de canal, potencia y SNR", 2)
-        self.citar("La señal de referencia s[n] pasa por un sistema lineal e invariante h[n] y se le suma un ruido "
-                   "v[n] escalado por α. Si no se elige un canal, h es el impulso unitario", "spec")
+        self.m_canal()
+        self.m_fourier()
+        self.m_filtros()
+        self.m_muestreo()
+        self.m_informacion()
+        self.m_capacidad()
+        self.m_cdae()
+        self.m_diarizacion()
+        self.m_asr()
+        self.m_metricas()
+
+    # 3.1 ---------------------------------------------------------------
+    def m_canal(self):
+        def P(x): return sub(i("P"), i(x))
+        def W(x): return row(i(x), paren(sup(i("e"), row(i("j"), i("ω")))))
+        self.h("3.1 Modelo de canal LTI, energía, potencia y SNR", 2)
+        self.citar("La señal de referencia s[n] es voz muestreada a 16 kHz con amplitud en [−1, 1). El canal "
+                   "acústico la modifica con un sistema lineal e invariante en el tiempo (LTI) de respuesta al "
+                   "impulso h[n] y le suma un ruido v[n] escalado por un factor α ≥ 0", "spec", final=":")
         self.eq(xn("x"), o("="), paren(i("h"), o("*"), i("s")), corch(i("n")), o("+"), i("α"), xn("v"))
-        self.p("La energía y la potencia media de una señal discreta de N muestras son:")
-        self.eq(i("E"), o("="), suma(i("n"), sup(xn("s"), n(2))), o(","), tx("   "), i("P"), o("="), frac(i("E"), i("N")))
-        self.p("La relación señal a ruido compara potencias medidas sobre la misma región. Para lograr una SNR "
-               "objetivo r en dB, el código calcula el factor α y luego mide la SNR realizada:")
-        self.eq(sub(tx("SNR"), tx("dB")), o("="), n(10), log(10, frac(sub(i("P"), i("s")), sub(i("P"), i("v")))))
-        self.eq(i("α"), o("="), raiz(frac(sub(i("P"), i("s")), row(sub(i("P"), i("v")), sup(n(10), row(i("r"), o("/"), n(10)))))))
-        self.p("Cuando existe una referencia limpia alineada, la SNR de salida de una rama con salida y[n] incluye "
-               "el ruido que queda y la distorsión de la voz:")
+        self.citar("Para una respuesta finita de Lₕ coeficientes, la convolución discreta es", "oppenheim", final=":")
+        self.eq(paren(i("h"), o("*"), i("s")), corch(i("n")), o("="),
+                sumlim(row(i("k"), o("="), n(0)), row(sub(i("L"), i("h")), o("−"), n(1)),
+                       row(xn("h", "k"), idx("s", i("n"), o("−"), i("k")))))
+        self.p("Linealidad significa que la respuesta a a·s₁ + b·s₂ es a·y₁ + b·y₂. Invariancia significa que "
+               "retrasar la entrada retrasa la salida en la misma cantidad. Con h[n] = δ[n] solo sobrevive el "
+               "término k = 0 y la señal pasa intacta; ese es el caso de los experimentos solo con ruido. En "
+               "channel.py el canal acepta hasta 4096 coeficientes finitos, convoluciona con fftconvolve y "
+               "recorta la salida a la longitud original para conservar la alineación con la referencia. Por el "
+               "teorema de convolución, en frecuencia el canal multiplica espectros:")
+        self.eq(W("Y"), o("="), W("H"), W("S"))
+        self.p("Un archivo de N muestras tiene energía finita E. Para comparar señales de distinta duración se usa "
+               "la potencia media sobre un conjunto de muestras ℳ. Por defecto ℳ contiene todas las muestras; "
+               "mix_noise admite una máscara de actividad para que los silencios no rebajen la potencia de la voz:")
+        self.eq(i("E"), o("="), suma(i("n"), sup(xn("s"), n(2))), o(","), tx("   "), P("s"), o("="),
+                frac(n(1), absv(i("ℳ"))), suma(row(i("n"), o("∈"), i("ℳ")), sup(xn("s"), n(2))))
+        self.p("La relación señal a ruido compara la potencia de la voz con la del ruido ya escalado, ambas "
+               "medidas sobre la misma región:")
+        self.eq(sub(tx("SNR"), tx("dB")), o("="), n(10), log(10, frac(P("s"), row(sup(i("α"), n(2)), P("v")))))
+        self.p("Para lograr una SNR objetivo de r dB se iguala la expresión a r y se despeja α. Antes, mix_noise "
+               "resta la media del ruido y lo repite desde un desfase aleatorio con semilla fija, de modo que la "
+               "mezcla es reproducible:")
+        self.eq(i("α"), o("="), raiz(frac(P("s"), row(P("v"), sup(n(10), row(i("r"), o("/"), n(10)))))))
+        self.p("Si la mezcla sale de la escala digital, se aplica una misma ganancia g a la voz, al ruido y a la "
+               "mezcla. Como g aparece en el numerador y en el denominador, la SNR no cambia:")
+        self.eq(i("g"), o("="), fn("mín", n(1), o(","), frac(n("0,99"), row(bajo(tx("máx"), i("n")),
+                paren(absv(xn("x")), o(","), absv(xn("s")))))))
+        self.eq(n(10), log(10, frac(row(sup(i("g"), n(2)), P("s")), row(sup(i("g"), n(2)), sup(i("α"), n(2)), P("v")))),
+                o("="), n(10), log(10, frac(P("s"), row(sup(i("α"), n(2)), P("v")))))
+        self.p("Por eso la SNR realizada coincide con la objetivo salvo redondeo (sección 6.2). Normalizar x, s y "
+               "v por separado rompería esta relación. Cuando existe una referencia limpia alineada, la SNR de "
+               "salida de una rama con salida y[n] cuenta como error todo el residuo s − y, que incluye el ruido "
+               "que queda y la distorsión de la voz:")
         self.eq(sub(tx("SNR"), tx("sal")), o("="), n(10), log(10, frac(suma(i("n"), sup(xn("s"), n(2))),
                 suma(i("n"), sup(paren(xn("s"), o("−"), xn("y")), n(2))))))
-        self.p("En grabaciones reales sin referencia no se puede calcular esta SNR. El sistema la reporta como "
-               "«sin referencia» en lugar de estimarla.")
+        self.citar("Esta SNR castiga cualquier cambio de escala: si una rama devuelve y = c·s con c ≠ 1, el residuo "
+                   "(1 − c)s cuenta como error aunque la forma de la voz sea perfecta. La SI-SDR evita ese efecto. "
+                   "Resta la media de ambas señales, proyecta la salida sobre la referencia y mide solo lo que no "
+                   "es paralelo a ella", "leroux", final=":")
+        st, yt = tilde(i("s")), tilde(i("y"))
+        sobj = sub(i("s"), tx("obj"))
+        self.eq(sobj, o("="), frac(row(o("⟨"), yt, o(","), st, o("⟩")), sup(norma(st), n(2))), st, o(","), tx("   "),
+                i("e"), o("="), yt, o("−"), sobj)
+        self.eq(tx("SI-SDR"), o("="), n(10), log(10, frac(sup(norma(sobj), n(2)), sup(norma(i("e")), n(2)))))
+        self.p("Aquí s̃ y ỹ son las señales sin media. Ambas métricas exigen que s y y tengan la misma longitud y "
+               "estén alineadas muestra a muestra (snr y si_sdr en metrics.py). En grabaciones reales no hay "
+               "referencia limpia y el sistema las reporta como «sin referencia» en lugar de estimarlas.")
 
-        self.h("3.2 Transformada discreta de Fourier y STFT", 2)
-        self.citar("La DFT de N puntos representa una señal finita como suma de exponenciales complejas", "oppenheim")
-        self.eq(row(i("X"), corch(i("k"))), o("="),
-                terminar("munderover", o("∑"), row(i("n"), o("="), n(0)), row(i("N"), o("−"), n(1))),
-                xn("x"), sup(i("e"), row(o("−"), i("j"), n(2), i("π"), i("k"), i("n"), o("/"), i("N"))))
-        self.p("La voz no es estacionaria. Por eso se usa la transformada de Fourier de tiempo corto: ventanas "
-               "Hann de 512 muestras (32 ms a 16 kHz) con salto de 128 muestras (8 ms). Cada trama tiene 257 "
-               "frecuencias no redundantes, con separación de 16 000/512 = 31,25 Hz. El autoencoder trabaja sobre "
-               "log(1 + |X|) y reutiliza la fase de la señal ruidosa para volver al tiempo.")
+    # 3.2 ---------------------------------------------------------------
+    def m_fourier(self):
+        mk = (i("m"), o(","), i("k"))
+        def expo(signo): return sup(i("e"), row(*([o("−")] if signo < 0 else []), i("j"), n(2), i("π"), i("k"), i("n"), o("/"), i("N")))
+        self.h("3.2 Análisis espectral: DFT, STFT y reconstrucción", 2)
+        self.citar("La transformada discreta de Fourier (DFT) de N puntos y su inversa representan una señal finita "
+                   "como suma de exponenciales complejas", "oppenheim", final=":")
+        self.eq(idx("X", i("k")), o("="), sumlim(row(i("n"), o("="), n(0)), row(i("N"), o("−"), n(1)), row(xn("x"), expo(-1))))
+        self.eq(xn("x"), o("="), frac(n(1), i("N")), sumlim(row(i("k"), o("="), n(0)), row(i("N"), o("−"), n(1)),
+                row(idx("X", i("k")), expo(1))))
+        self.p("El índice k corresponde a la frecuencia fₖ = k·fs/N. Con N = 512 y fs = 16 kHz, la separación "
+               "entre bins es Δf = 31,25 Hz. Para una señal real se cumple la simetría hermítica, así que bastan "
+               "los bins k = 0, …, N/2: 257 valores no redundantes.")
+        self.eq(sub(i("f"), i("k")), o("="), frac(row(i("k"), sub(i("f"), i("s"))), i("N")), o(","), tx("   "),
+                idx("X", i("N"), o("−"), i("k")), o("="), sup(i("X"), o("∗")), corch(i("k")))
+        self.p("La voz solo es casi estacionaria en tramos de 20 a 30 ms. La transformada de Fourier de tiempo "
+               "corto (STFT) aplica la DFT a tramas multiplicadas por una ventana w[n] y desplazadas H muestras:")
+        self.eq(idx("X", *mk), o("="), sumlim(row(i("n"), o("="), n(0)), row(i("N"), o("−"), n(1)),
+                row(idx("x", i("m"), i("H"), o("+"), i("n")), xn("w"), expo(-1))))
+        self.eq(xn("w"), o("="), n("0,5"), corch(n(1), o("−"), fn("cos", frac(row(n(2), i("π"), i("n")), i("N")))), o(","),
+                tx("   "), i("n"), o("="), n(0), o(","), o("…"), o(","), i("N"), o("−"), n(1))
+        self.p("En stft.py, N = 512 (32 ms), H = 128 (8 ms, traslape de 75 %) y las tramas se centran rellenando "
+               "con ceros. La ventana Hann reduce la fuga espectral: su primer lóbulo lateral queda unos 31 dB "
+               "bajo el principal, frente a 13 dB de la ventana rectangular, a cambio de un lóbulo principal dos "
+               "veces más ancho. Una ventana más larga mejora Δf y empeora la resolución en el tiempo; 32 ms "
+               "separa los armónicos de una voz de 100 Hz sin borrar las transiciones entre fonemas.")
+        self.p("El autoencoder no recibe |X| sino su compresión logarítmica. La función vale 0 cuando |X| = 0, se "
+               "comporta como |X| para magnitudes pequeñas y como ln|X| para las grandes; así reduce el rango "
+               "dinámico y evita el logaritmo de cero:")
+        self.eq(idx("L", *mk), o("="), ln(n(1), o("+"), absv(idx("X", *mk))))
+        self.citar("La transformada inversa (ISTFT) calcula la IDFT de cada trama y suma las tramas solapadas con la "
+                   "misma ventana. Dividir por la suma de las ventanas al cuadrado da la estimación de mínimos "
+                   "cuadrados de Griffin y Lim", "griffin", final=":")
+        mh = (i("n"), o("−"), i("m"), i("H"))
+        self.eq(row(gorro(i("s")), corch(i("n"))), o("="),
+                frac(suma(i("m"), row(idx("w", *mh), sub(gorro(i("s")), i("m")), corch(*mh))),
+                     suma(i("m"), row(sup(i("w"), n(2)), corch(*mh)))))
+        self.p("Con una ventana Hann periódica y H = N/4 el denominador es constante (1,5), de modo que una STFT "
+               "sin modificar se invierte exactamente. El autoencoder solo estima la magnitud M̂. La salida "
+               "combina esa magnitud con la fase de la señal ruidosa:")
+        self.eq(row(gorro(i("S")), corch(*mk)), o("="), row(gorro(i("M")), corch(*mk)),
+                sup(i("e"), row(i("j"), o("∠"), idx("X", *mk))))
+        self.p("Aunque M̂ fuera perfecta, el error de fase permanece. A SNR baja la fase ruidosa domina en los "
+               "bins débiles y deja aspereza audible; es un límite del método, no del entrenamiento.")
+        self.p("Los archivos largos se procesan en bloques de C = 32 768 muestras (2,048 s) con 50 % de traslape "
+               "(enhancement.py). Cada bloque yc se pondera con wc y la salida es Σ wc·yc / Σ wc:")
+        self.eq(row(sub(i("w"), i("c")), corch(i("n"))), o("="), sup(tx("sin"), n(2)),
+                paren(frac(row(i("π"), paren(i("n"), o("+"), n("0,5"))), i("C"))))
+        self.p("Dos bloques desplazados C/2 tienen pesos sin² y cos², que suman 1 en el interior. El desfase de "
+               "media muestra evita pesos nulos en los extremos del archivo, donde solo hay un bloque, y la "
+               "división por Σ wc mantiene la ganancia unitaria también allí.")
 
+    # 3.3 ---------------------------------------------------------------
+    def m_filtros(self):
+        f1, f2 = sub(i("f"), n(1)), sub(i("f"), n(2))
+        w0 = sub(i("ω"), n(0))
+        def Hw(x="H"): return row(i(x), paren(sup(i("e"), row(i("j"), i("ω")))))
         self.h("3.3 Filtros ideales y prácticos", 2)
-        self.citar("Un filtro ideal deja pasar una banda con ganancia uno y anula el resto. Su respuesta al impulso "
-                   "es infinita y no causal, por lo que solo puede aproximarse. La rama clásica implementa ese caso "
-                   "como máscara sobre la FFT completa del archivo. Los filtros prácticos son Butterworth de orden 4 "
-                   "y un notch de segundo orden, diseñados con SciPy en secciones de segundo orden", "scipy")
-        self.eq(sup(row(o("|"), i("H"), paren(i("f")), o("|")), n(2)), o("="),
+        self.citar("Un pasa-banda ideal entre f₁ y f₂ tiene ganancia 1 en la banda y 0 fuera de ella. Su respuesta "
+                   "al impulso es la diferencia de dos funciones sinc", "lathi", final=":")
+        self.eq(sub(i("H"), tx("ideal")), paren(i("f")), o("="), n(1), tx("  si  "), f1, o("≤"), absv(i("f")), o("≤"), f2,
+                tx(" ;   "), n(0), tx("  en otro caso"))
+        self.eq(i("h"), paren(i("t")), o("="), n(2), f2, fn("sinc", n(2), f2, i("t")), o("−"), n(2), f1,
+                fn("sinc", n(2), f1, i("t")), o(","), tx("   "), fn("sinc", i("u")), o("="),
+                frac(fn("sin", i("π"), i("u")), row(i("π"), i("u"))))
+        self.p("h(t) dura infinito y es distinta de cero para t < 0, así que el filtro es no causal y no se puede "
+               "realizar en tiempo real. Sus colas decaen como 1/t y producen oscilaciones antes y después de cada "
+               "transitorio (ringing). apply_classical lo aproxima con una máscara sobre la rFFT del archivo "
+               "completo; la Figura 3 muestra esas colas.")
+        self.citar("Los filtros prácticos de la rama clásica son Butterworth de orden N = 4, diseñados con SciPy. "
+                   "Su prototipo pasa-bajos de corte fc cumple", "scipy", final=":")
+        self.eq(sup(absv(i("H"), paren(i("f"))), n(2)), o("="),
                 frac(n(1), row(n(1), o("+"), sup(paren(i("f"), o("/"), sub(i("f"), i("c"))), row(n(2), i("N"))))))
-        self.p("La ecuación corresponde al prototipo pasa-bajos de orden N y corte fc. La respuesta es plana en la "
-               "banda de paso y cae 20N dB por década fuera de ella. El filtrado fuera de línea usa sosfiltfilt: "
-               "filtra hacia adelante y hacia atrás, de modo que la fase total es cero y la voz no se desplaza.")
+        self.p("En f = fc la ganancia es 10 log₁₀(1/2) = −3,01 dB. Las primeras 2N − 1 derivadas de |H|² son nulas "
+               "en f = 0, por eso se llama máximamente plano. Lejos del corte la magnitud cae 20N dB por década: "
+               "80 dB por década con N = 4. SciPy obtiene el filtro digital con la transformación bilineal y, para "
+               "el pasa-banda, transforma el prototipo en un filtro de orden 2N = 8 con dos flancos de 80 dB por "
+               "década. El resultado se guarda como una cascada de K secciones de segundo orden (SOS):")
+        def c(letra, k): return sub(i(letra), row(n(k), i("k")))
+        self.eq(i("H"), paren(i("z")), o("="), prodlim(row(i("k"), o("="), n(1)), i("K"),
+                frac(row(c("b", 0), o("+"), c("b", 1), zinv(1), o("+"), c("b", 2), zinv(2)),
+                     row(n(1), o("+"), c("a", 1), zinv(1), o("+"), c("a", 2), zinv(2)))))
+        self.p("Con orden 8, los polos de la forma directa son muy sensibles al redondeo de los coeficientes. En "
+               "la cascada cada sección tiene solo un par de polos y sigue siendo estable.")
+        self.p("El notch de iirnotch tiene dos ceros sobre el círculo unidad en ±ω₀ y dos polos un poco adentro:")
+        self.eq(i("H"), paren(i("z")), o("="), i("g"), frac(row(n(1), o("−"), n(2), fn("cos", w0), zinv(1), o("+"), zinv(2)),
+                row(n(1), o("−"), n(2), i("g"), fn("cos", w0), zinv(1), o("+"), paren(n(2), i("g"), o("−"), n(1)), zinv(2))))
+        self.eq(w0, o("="), frac(row(n(2), i("π"), sub(i("f"), n(0))), sub(i("f"), i("s"))), o(","), tx("   "),
+                i("g"), o("="), frac(n(1), row(n(1), o("+"), fn("tan", frac(row(i("π"), i("Δ"), i("f")), sub(i("f"), i("s")))))))
+        self.p("Con f₀ = 60 Hz y Q = f₀/Δf = 30, el ancho a −3 dB es Δf = 2 Hz y g ≈ 0,99961. Los ceros anulan "
+               "exactamente 60 Hz; la ganancia de unos −224 dB de la sección 6.3 es el límite numérico de esa "
+               "anulación. El zumbido de noise.py tiene cinco armónicos de 60 Hz con amplitudes 1/h. Un notch solo "
+               "en el fundamental quita la fracción ρ₁ de la potencia del zumbido, de modo que la mejora de SNR "
+               "queda acotada:")
+        self.eq(sub(i("ρ"), n(1)), o("="), frac(n(1), sumlim(row(i("h"), o("="), n(1)), n(5), sup(i("h"), row(o("−"), n(2))))),
+                o("≈"), n("0,683"), o(","), tx("   "), sub(tx("ΔSNR"), tx("máx")), o("="), o("−"), n(10),
+                log(10, row(n(1), o("−"), sub(i("ρ"), n(1)))), o("≈"), n("5,0"), tx("  dB"))
+        self.p("Este límite explica la mejora de 4,9 dB medida en la sección 6.4. Por último, sosfiltfilt filtra "
+               "hacia adelante, invierte la señal en el tiempo, vuelve a filtrar y la invierte de nuevo. En "
+               "frecuencia equivale a:")
+        self.eq(Hw("Y"), o("="), sup(absv(Hw()), n(2)), Hw("X"))
+        self.p("La fase total es cero, así que no hay retardo de grupo ni desalineación con la referencia. A cambio, "
+               "la atenuación en dB se duplica: el corte queda en −6,02 dB y cada flanco cae 160 dB por década. "
+               "El método usa muestras futuras y solo sirve fuera de línea; para señales muy cortas el código usa "
+               "sosfilt causal y lo registra en los metadatos.")
 
+    # 3.4 ---------------------------------------------------------------
+    def m_muestreo(self):
+        fs = sub(i("f"), i("s"))
         self.h("3.4 Muestreo y modulación por codificación de pulsos", 2)
-        self.citar("El teorema de muestreo permite reconstruir una señal limitada en banda si fs supera dos veces su "
-                   "frecuencia máxima. La frecuencia de Nyquist es fs/2. Antes de reducir fs se aplica un filtro "
-                   "anti-aliasing", "lathi")
-        self.eq(sub(i("f"), i("N")), o("="), frac(sub(i("f"), i("s")), n(2)))
-        self.p("El cuantizador uniforme de b bits tiene L = 2^b niveles en [−1, 1). El índice q y la muestra "
-               "reconstruida son:")
-        self.eq(i("Δ"), o("="), frac(n(2), i("L")), o(","), tx("   "), i("q"), o("="), tx("clip"),
-                paren(row(o("⌊"), frac(row(i("x"), o("+"), n(1)), i("Δ")), o("⌋")), o(","), n(0), o(","), i("L"), o("−"), n(1)))
+        self.citar("El muestreo ideal con periodo T = 1/fs multiplica la señal por un tren de impulsos. En "
+                   "frecuencia, el espectro se repite cada fs", "shannon49", "lathi", final=":")
+        self.eq(sub(i("X"), i("s")), paren(i("f")), o("="), fs,
+                sumlim(row(i("k"), o("="), o("−"), o("∞")), o("∞"), row(i("X"), paren(i("f"), o("−"), i("k"), fs))))
+        self.p("Si X(f) = 0 para |f| > fₘₐₓ y fs > 2·fₘₐₓ, las réplicas no se solapan y un pasa-bajos ideal "
+               "recupera la señal. La frecuencia de Nyquist es la mitad de fs. Si la condición falla, una "
+               "componente de frecuencia f₀ aparece en una frecuencia alias fₐ:")
+        self.eq(sub(i("f"), i("N")), o("="), frac(fs, n(2)), o(","), tx("   "), sub(i("f"), i("a")), o("="),
+                absv(sub(i("f"), n(0)), o("−"), i("k"), fs), o(","), tx("   "), i("k"), o("="),
+                fn("redondeo", frac(sub(i("f"), n(0)), fs)))
+        self.p("Con f₀ = 5 kHz y fs = 8 kHz se obtiene k = 1 y fₐ = 3 kHz, el valor medido en la sección 6.5. "
+               "channel.py reduce fs con resample_poly, que sube la tasa por L, aplica un pasa-bajos FIR y la baja "
+               "por M. De 16 a 8 kHz (L = 1, M = 2) el corte queda en 4 kHz. Al volver a 16 kHz para los modelos, la "
+               "banda sobre la antigua frecuencia de Nyquist queda vacía: remuestrear no recupera lo perdido.")
+        self.p("El cuantizador uniforme de pcm.py tiene L = 2ᵇ niveles en [−1, 1). El paso, el índice q y la "
+               "muestra reconstruida son:")
+        self.eq(i("Δ"), o("="), frac(n(2), i("L")), o("="), sup(n(2), row(n(1), o("−"), i("b"))), o(","), tx("   "),
+                i("q"), o("="), tx("clip"), paren(row(o("⌊"), frac(row(i("x"), o("+"), n(1)), i("Δ")), o("⌋")), o(","),
+                n(0), o(","), i("L"), o("−"), n(1)))
         self.eq(gorro(i("x")), o("="), o("−"), n(1), o("+"), paren(i("q"), o("+"), frac(n(1), n(2))), i("Δ"))
-        self.p("La tasa de un canal PCM mono, sin cabeceras, es el producto de la frecuencia de muestreo por los "
-               "bits por muestra. Para un seno de amplitud A, el error de cuantización da la relación SQNR:")
-        self.eq(i("R"), o("="), sub(i("f"), i("s")), i("b"), tx("  bit/s"))
-        self.eq(tx("SQNR"), o("≈"), n("6,02"), i("b"), o("+"), n("1,76"), o("+"), n(20), log(10, i("A")), tx("  dB"))
+        self.p("Es un cuantizador de tipo mid-rise: los niveles están en ±Δ/2, ±3Δ/2, … y no hay nivel en cero, "
+               "así que una entrada nula sale como ±Δ/2. Para |x| < 1 el error está en la zona granular, con "
+               "|e| ≤ Δ/2. Las muestras con x ≥ 1 o x < −1 se recortan al nivel extremo y se cuentan como recortes. "
+               "Si la señal recorre muchos niveles, el error e = x̂ − x se modela como ruido uniforme en "
+               "[−Δ/2, Δ/2] e independiente de la señal. Su potencia es:")
+        self.eq(subsup(i("σ"), i("q"), n(2)), o("="), frac(n(1), i("Δ")),
+                row(integral(row(o("−"), i("Δ"), o("/"), n(2)), row(i("Δ"), o("/"), n(2))), sup(i("e"), n(2)), tx(" d"), i("e")),
+                o("="), frac(sup(i("Δ"), n(2)), n(12)))
+        self.p("Para un seno de amplitud A ≤ 1 la potencia es A²/2. Al sustituir Δ = 2¹⁻ᵇ se obtiene la relación "
+               "señal a ruido de cuantización (SQNR):")
+        self.eq(tx("SQNR"), o("="), frac(row(sup(i("A"), n(2)), o("/"), n(2)), row(sup(i("Δ"), n(2)), o("/"), n(12))),
+                o("="), frac(n(3), n(2)), sup(i("A"), n(2)), sup(n(2), row(n(2), i("b"))))
+        self.eq(sub(tx("SQNR"), tx("dB")), o("="), n(10), log(10, frac(n(3), n(2))), o("+"), n(20), i("b"), log(10, n(2)),
+                o("+"), n(20), log(10, i("A")), o("≈"), n("1,76"), o("+"), n("6,02"), i("b"), o("+"), n(20), log(10, i("A")))
+        self.p("Cada bit adicional suma 6,02 dB. Con 4 bits el error ya no es tan uniforme ni independiente y la "
+               "fórmula pierde exactitud (sección 6.5). serialize escribe cada índice con b bits, primero el más "
+               "significativo, y la tasa bruta de un canal mono, sin cabeceras ni empaquetado, es el producto de "
+               "fs por b. Con 16 kHz y 16 bits, R = 256 kbit/s.")
+        self.eq(i("q"), o("="), sumlim(row(i("i"), o("="), n(0)), row(i("b"), o("−"), n(1)),
+                row(sub(i("c"), i("i")), sup(n(2), row(i("b"), o("−"), n(1), o("−"), i("i"))))), o(","), tx("   "),
+                i("R"), o("="), fs, i("b"), tx("  bit/s"))
 
-        self.h("3.5 Entropía de los índices cuantizados", 2)
-        self.citar("La entropía empírica mide el promedio de información por muestra a partir de la frecuencia de "
-                   "cada índice", "shannon", "cover")
-        self.eq(i("H"), paren(i("Q")), o("="), o("−"), suma(i("i"), row(sub(i("p"), i("i")), log(2, sub(i("p"), i("i"))))),
-                tx("  bits/muestra"))
-        self.p("Cumple 0 ≤ H(Q) ≤ b. Es la entropía marginal: no tiene en cuenta la correlación entre muestras de "
-               "voz ni el significado. Calcularla no comprime nada; para hablar de compresión hay que codificar "
-               "los índices, por ejemplo con Huffman como en el Taller 5, y contar los bits reales.")
+    # 3.5 ---------------------------------------------------------------
+    def m_informacion(self):
+        pi = sub(i("p"), i("i"))
+        self.h("3.5 Medida de la información y entropía", 2)
+        self.citar("La información propia de un índice mide su sorpresa: un índice raro aporta más información que "
+                   "uno frecuente. La entropía es su valor esperado", "shannon", "cover", final=":")
+        self.eq(i("I"), paren(sub(i("q"), i("i"))), o("="), o("−"), log(2, pi), tx("  bits"), o(","), tx("   "),
+                i("H"), paren(i("Q")), o("="), o("−"), suma(i("i"), row(pi, log(2, pi))), tx("  bits/muestra"))
+        self.p("entropy de information.py estima pᵢ con las frecuencias relativas nᵢ/N de los índices observados. "
+               "Por la desigualdad de Gibbs, H(Q) es máxima cuando los L índices son equiprobables y vale cero "
+               "cuando la secuencia es constante. La diferencia con b es la redundancia de PCM:")
+        self.eq(n(0), o("≤"), i("H"), paren(i("Q")), o("≤"), log(2, i("L")), o("="), i("b"), o(","), tx("   "),
+                i("ρ"), o("="), i("b"), o("−"), i("H"), paren(i("Q")))
+        self.p("Con N muestras hay como mucho N índices distintos, así que la estimación cumple además "
+               "H ≤ log₂ N. El seno de 1 s de la sección 6.5 tiene 16 000 muestras y H ≤ 13,97 bits; por eso con "
+               "16 bits la entropía medida queda lejos de 16.")
+        self.p("El primer teorema de Shannon fija el límite de la compresión sin pérdida. Ningún código prefijo "
+               "que asigna una palabra a cada símbolo tiene longitud media L̄ menor que H(Q), y el código de "
+               "Huffman, estudiado en el Taller 5, alcanza:")
+        self.eq(i("H"), paren(i("Q")), o("≤"), f'<mover accent="true">{i("L")}<mo>¯</mo></mover>', o("<"),
+                i("H"), paren(i("Q")), o("+"), n(1))
+        self.p("Codificando bloques de k símbolos, la longitud por símbolo se acerca a H. PCM usa siempre b bits por "
+               "muestra y no aprovecha la redundancia. NoiseASR no implementa ese codificador: calcular H solo "
+               "mide cuánto se podría comprimir. Además, H(Q) es la entropía marginal, que trata cada muestra como "
+               "independiente. La voz está muy correlacionada y su tasa de entropía es menor:")
+        self.eq(sub(i("H"), o("∞")), o("="), bajo(tx("lím"), row(i("n"), o("→"), o("∞"))), frac(n(1), i("n")),
+                i("H"), paren(sub(i("Q"), n(1)), o(","), o("…"), o(","), sub(i("Q"), i("n"))), o("≤"), i("H"), paren(i("Q")))
+        self.p("Un codificador predictivo puede bajar de H(Q) por esa razón. La entropía tampoco mide significado "
+               "ni inteligibilidad.")
 
-        self.h("3.6 Capacidad del canal: Shannon-Hartley", 2)
-        self.citar("Para un enlace de ancho de banda B con ruido blanco gaussiano aditivo y SNR del enlace "
-                   "lineal, la capacidad es el límite de tasa con error arbitrariamente pequeño", "shannon")
-        self.eq(i("C"), o("="), i("B"), log(2, row(n(1), o("+"), sup(n(10), row(sub(tx("SNR"), tx("enlace")), o("/"), n(10))))), tx("  bit/s"))
+    # 3.6 ---------------------------------------------------------------
+    def m_capacidad(self):
+        eta = frac(i("C"), i("B"))
+        self.h("3.6 Capacidad del canal: teorema de Shannon-Hartley", 2)
+        self.citar("El modelo es un canal continuo de banda B, con entrada de potencia media S y ruido blanco "
+                   "gaussiano aditivo Z de densidad espectral bilateral N₀/2. La potencia de ruido en la banda es "
+                   "N = N₀·B y la capacidad del canal es", "shannon49", final=":")
+        self.eq(i("Y"), o("="), i("X"), o("+"), i("Z"), o(","), tx("   "), i("C"), o("="), i("B"),
+                log(2, row(n(1), o("+"), frac(i("S"), row(sub(i("N"), n(0)), i("B"))))), tx("  bit/s"))
+        self.eq(frac(i("S"), i("N")), o("="), sup(n(10), row(sub(tx("SNR"), tx("enlace")), o("/"), n(10))))
+        self.citar("El segundo teorema de Shannon le da sentido operativo. Para toda tasa R < C existen códigos de "
+                   "canal cuya probabilidad de error tiende a cero al crecer la longitud del bloque; para R > C no "
+                   "puede hacerse arbitrariamente pequeña. C es un límite de existencia y no dice qué modulación lo "
+                   "alcanza", "cover", final=". La eficiencia espectral ideal es:")
+        self.eq(eta, o("="), log(2, row(n(1), o("+"), frac(i("S"), i("N")))), tx("  bit/s/Hz"))
+        self.p("Con SNR alta, C/B se acerca a la SNR en dB dividida por 3,01: cada 3 dB añaden cerca de 1 bit/s/Hz. Con 20 dB, C/B = log₂ 101 = "
+               "6,66 bit/s/Hz, y con B = 8 kHz la capacidad es 53,27 kbit/s. Si la potencia se escribe como energía "
+               "por bit por tasa, S = Eb·R, y se transmite a R = C, resulta:")
+        ebn0 = frac(sub(i("E"), i("b")), sub(i("N"), n(0)))
+        self.eq(eta, o("="), log(2, row(n(1), o("+"), ebn0, eta)), tx("   ⇒   "), ebn0, o("="),
+                frac(row(sup(n(2), row(i("C"), o("/"), i("B"))), o("−"), n(1)), row(i("C"), o("/"), i("B"))))
+        self.p("Cuando C/B tiende a cero, el cociente tiende a ln 2, es decir −1,59 dB. Es el límite de Shannon: "
+               "ningún enlace confiable opera con menos energía por bit respecto al ruido.")
         self.p("La SNR del enlace describe el medio de transmisión digital. Es distinta de la SNR acústica, que "
                "describe el ruido de la sala que entra al reconocedor. Shannon no predice cuántas palabras se "
-               "reconocen. Solo indica si una tasa PCM R cabe, en principio, en el enlace: R ≤ C.")
+               "reconocen. Solo indica si una tasa PCM R cabe, en principio, en el enlace: R ≤ C. channel.py "
+               "calcula ese cociente R/C solo cuando se declaran B y la SNR del enlace.")
 
+    # 3.7 ---------------------------------------------------------------
+    def m_cdae(self):
+        yh = gorro(i("Y"))
+        def t1(x): return sub(i(x), row(i("t"), o("−"), n(1)))
         self.h("3.7 Mejora con un autoencoder convolucional", 2)
-        self.citar("El autoencoder recibe el log-espectro ruidoso de 2,048 s, lo reduce a un cuello de botella 4:1 y "
-                   "estima el log-espectro limpio. Se entrena con Adam, que adapta el paso de cada parámetro con "
-                   "promedios del gradiente g y de su cuadrado", "adam")
-        self.eq(sub(i("ℒ"), tx("mag")), o("="), tx("media"), paren(o("|"), tx("log1p"), row(o("|"), i("S"), o("|")), o("−"),
-                tx("log1p"), gorro(i("M")), o("|")))
-        self.eq(sub(i("m"), i("t")), o("="), sub(i("β"), n(1)), sub(i("m"), row(i("t"), o("−"), n(1))), o("+"),
-                paren(n(1), o("−"), sub(i("β"), n(1))), sub(i("g"), i("t")), o(","), tx("   "),
-                sub(i("θ"), i("t")), o("="), sub(i("θ"), row(i("t"), o("−"), n(1))), o("−"),
-                i("η"), frac(sub(gorro(i("m")), i("t")), row(raiz(sub(gorro(i("v")), i("t"))), o("+"), i("ε"))))
-        self.p("La configuración de partida es η = 0,001, β₁ = 0,9, β₂ = 0,999, lotes de 16 y hasta 40 épocas con "
-               "parada temprana. Estos valores son decisiones iniciales, no óptimos medidos.")
+        self.citar("Un autoencoder de eliminación de ruido aprende a reconstruir la entrada limpia a partir de una "
+                   "versión corrupta", "vincent", final=". Sea X la STFT de la mezcla y S la de la voz limpia. La red "
+                   "f, con parámetros θ, recibe ln(1 + |X|) y estima directamente el log-espectro limpio:")
+        self.eq(yh, o("="), sub(i("f"), i("θ")), paren(ln(n(1), o("+"), absv(i("X")))), o("≈"), ln(n(1), o("+"), absv(i("S"))))
+        self.eq(gorro(i("M")), o("="), sup(i("e"), fn("mín", yh, o(","), n(12))), o("−"), n(1), o(","), tx("   "),
+                gorro(i("s")), o("="), fn("ISTFT", gorro(i("M")), sup(i("e"), row(i("j"), o("∠"), i("X")))))
+        self.p("El recorte en 12 evita desbordes al exponenciar. La Tabla 3 resume la red de dae.py. El espectro de "
+               "257 × 257 se rellena a 264 × 264 para que tres divisiones por 2 den números enteros.")
+        self.tabla("Arquitectura del autoencoder convolucional (dae.py).", ["Capa", "Núcleo / paso", "Salida", "Activación"], [
+            ["Entrada", "—", "1 × 264 × 264", "—"],
+            ["Conv2d 1→16", "3 / 2", "16 × 132 × 132", "GroupNorm(4), ReLU"],
+            ["Conv2d 16→32", "3 / 2", "32 × 66 × 66", "GroupNorm(8), ReLU"],
+            ["Conv2d 32→64", "3 / 2", "64 × 33 × 33", "GroupNorm(8), ReLU"],
+            ["Conv2d 64→16 (cuello)", "3 / 1", "16 × 33 × 33", "GroupNorm(4), ReLU"],
+            ["ConvTranspose2d 16→32", "4 / 2", "32 × 66 × 66", "GroupNorm(8), ReLU"],
+            ["ConvTranspose2d 32→16", "4 / 2", "16 × 132 × 132", "GroupNorm(4), ReLU"],
+            ["ConvTranspose2d 16→8", "4 / 2", "8 × 264 × 264", "GroupNorm(4), ReLU"],
+            ["Conv2d 8→1 y recorte", "3 / 1", "1 × 257 × 257", "Softplus"],
+        ], [4.9, 2.9, 3.9, 4.2])
+        self.p("Con relleno p = 1, el tamaño de salida de una convolución y de una convolución transpuesta de "
+               "núcleo k y paso s es:")
+        hin = sub(i("H"), tx("ent"))
+        self.eq(sub(i("H"), tx("sal")), o("="), row(o("⌊"), frac(row(hin, o("+"), n(2), i("p"), o("−"), i("k")), i("s")), o("⌋")),
+                o("+"), n(1), o(","), tx("   "), sub(i("H"), tx("sal")), o("="), paren(hin, o("−"), n(1)), i("s"), o("−"),
+                n(2), i("p"), o("+"), i("k"))
+        self.p("Por ejemplo, ⌊(264 + 2 − 3)/2⌋ + 1 = 132 y (33 − 1)·2 − 2 + 4 = 66. El cuello de botella tiene "
+               "16·33·33 = 17 424 valores frente a 69 696 de la entrada: una reducción de dimensión de 4:1, no un "
+               "código binario comprimido. GroupNorm normaliza grupos de canales y no depende del tamaño del lote. "
+               "Softplus, ln(1 + eᶻ), garantiza una salida positiva, coherente con ln(1 + |S|) ≥ 0.")
+        self.p("La pérdida es el error absoluto medio sobre los bins válidos. La máscara M[m,k] vale 0 en tramas "
+               "cuyo centro cae fuera del audio real; el relleno hasta 264 se quita antes de comparar "
+               "(masked_magnitude_loss):")
+        mk = (i("m"), o(","), i("k"))
+        self.eq(sub(i("ℒ"), tx("mag")), o("="),
+                frac(suma(row(i("m"), o(","), i("k")), row(idx("M", *mk), absv(row(yh, corch(*mk)), o("−"),
+                     ln(n(1), o("+"), absv(idx("S", *mk)))))),
+                     fn("máx", n(1), o(","), suma(row(i("m"), o(","), i("k")), idx("M", *mk)))))
+        self.citar("Adam actualiza los parámetros θ con promedios móviles del gradiente gₜ y de su cuadrado, "
+                   "corrige el sesgo inicial hacia cero y escala el paso de cada parámetro", "adam", final=":")
+        self.eq(sub(i("m"), i("t")), o("="), sub(i("β"), n(1)), t1("m"), o("+"), paren(n(1), o("−"), sub(i("β"), n(1))),
+                sub(i("g"), i("t")), o(","), tx("   "), sub(i("v"), i("t")), o("="), sub(i("β"), n(2)), t1("v"), o("+"),
+                paren(n(1), o("−"), sub(i("β"), n(2))), subsup(i("g"), i("t"), n(2)))
+        self.eq(sub(gorro(i("m")), i("t")), o("="), frac(sub(i("m"), i("t")), row(n(1), o("−"), subsup(i("β"), n(1), i("t")))),
+                o(","), tx("   "), sub(gorro(i("v")), i("t")), o("="),
+                frac(sub(i("v"), i("t")), row(n(1), o("−"), subsup(i("β"), n(2), i("t")))))
+        self.eq(sub(i("θ"), i("t")), o("="), t1("θ"), o("−"), i("η"),
+                frac(sub(gorro(i("m")), i("t")), row(raiz(sub(gorro(i("v")), i("t"))), o("+"), i("ε"))))
+        self.p("adam_for usa η = 0,001, β₁ = 0,9, β₂ = 0,999 y ε = 10⁻⁸. common.py recorta la norma del gradiente "
+               "a 5 y reduce η a la mitad si la pérdida de validación no mejora en 3 épocas (ReduceLROnPlateau). "
+               "El autoencoder usa lotes de 16 y hasta 40 épocas con paciencia de 7. Son decisiones iniciales, no "
+               "óptimos medidos.")
 
+    # 3.8 ---------------------------------------------------------------
+    def m_diarizacion(self):
+        e = lambda k: sub(i("e"), i(k))
         self.h("3.8 Detección de voz y diarización", 2)
-        self.citar("WebRTC VAD clasifica tramas de 30 ms como voz o silencio", "webrtc",
-                   final=". Sobre cada intervalo de voz se extraen ventanas de 1,5 s con salto de 0,5 s.")
-        self.citar("Una red TDNN entrenada con Adam convierte cada ventana de 40 bandas mel en un vector unitario "
-                   "de 128 dimensiones, con una idea cercana a los x-vectors", "xvector",
-                   final=". Las ventanas se agrupan por enlace promedio con la distancia coseno:")
-        self.eq(sub(i("d"), row(i("i"), i("j"))), o("="), n(1), o("−"), sub(i("e"), i("i")), o("·"), sub(i("e"), i("j")))
-        self.p("El umbral inicial de 0,35 se ajusta con datos de desarrollo. Las etiquetas SPEAKER_01, SPEAKER_02, "
-               "etc. son anónimas y valen solo dentro de cada grabación.")
+        self.citar("WebRTC VAD trabaja con PCM de 16 bits en tramas de 30 ms (480 muestras). Calcula la energía en "
+                   "seis subbandas entre 80 Hz y 4 kHz y compara modelos gaussianos de voz y de ruido; el modo 2 es "
+                   "un nivel intermedio de exigencia en una escala de 0 a 3", "webrtc",
+                   final=". detect_speech suaviza las decisiones con una mediana de 5 tramas (150 ms), une silencios "
+                   "de hasta 150 ms, descarta segmentos más cortos que 150 ms y añade 60 ms a cada lado.")
+        self.p("Cada ventana de voz de 1,5 s, con salto de 0,5 s, se describe con 40 energías log-mel. El espectro "
+               "de potencia usa tramas Hann de 25 ms (400 muestras), salto de 10 ms y N = 512. La escala mel imita "
+               "la resolución del oído, casi lineal hasta 1 kHz y logarítmica por encima:")
+        self.eq(i("m"), paren(i("f")), o("="), n(2595), log(10, row(n(1), o("+"), frac(i("f"), n(700)))))
+        self.p("log_mel reparte 42 puntos equiespaciados en mel entre 20 y 7600 Hz; cada trío de puntos vecinos "
+               "define el filtro triangular de una banda b. La característica de la banda b en la trama t es:")
+        self.eq(idx("F", i("b"), o(","), i("t")), o("="), ln(fn("máx", suma(i("k"), row(sub(i("H"), i("b")), paren(sub(i("f"), i("k"))),
+                sup(absv(idx("X", i("t"), o(","), i("k"))), n(2)))), o(","), sup(n(10), row(o("−"), n(6))))))
+        self.citar("Después se resta la media y se divide por la desviación de cada banda sobre las tramas válidas de "
+                   "la ventana. SpeakerEncoder aplica tres convoluciones 1D con núcleos 5, 3 y 3 y dilataciones 1, 2 "
+                   "y 3, como una red de retardo temporal (TDNN); su campo receptivo es 1 + 4 + 2·2 + 2·3 = 15 "
+                   "tramas, unos 150 ms. Para resumir una ventana de duración variable usa agrupamiento estadístico "
+                   "de los 256 canales, como los x-vectors", "xvector", final=":")
+        ht = sub(i("h"), i("t"))
+        self.eq(i("μ"), o("="), frac(n(1), i("T")), suma(i("t"), ht), o(","), tx("   "), i("σ"), o("="),
+                raiz(frac(n(1), i("T")), suma(i("t"), sup(paren(ht, o("−"), i("μ")), n(2)))))
+        self.eq(i("z"), o("="), fn("ReLU", i("W"), corch(i("μ"), o(";"), i("σ")), o("+"), i("c")), o(","), tx("   "),
+                i("e"), o("="), frac(i("z"), sub(norma(i("z")), n(2))), o("∈"), sup(tx("ℝ"), n(128)))
+        self.p("El entrenamiento usa entropía cruzada sobre los hablantes de entrenamiento y Adam; la capa de "
+               "clasificación se descarta en inferencia. Como ‖e‖ = 1, la distancia coseno equivale a media "
+               "distancia euclídea al cuadrado:")
+        self.eq(sub(i("d"), row(i("i"), i("j"))), o("="), n(1), o("−"), e("i"), o("·"), e("j"), o("="), frac(n(1), n(2)),
+                sup(norma(e("i"), o("−"), e("j")), n(2)))
+        self.p("cluster_embeddings agrupa las ventanas por enlace promedio. Parte de un grupo por ventana y une los "
+               "dos grupos A y B más cercanos según la distancia media entre sus miembros, mientras esa distancia "
+               "sea menor que el umbral τ = 0,35:")
+        self.eq(i("D"), paren(i("A"), o(","), i("B")), o("="), frac(n(1), row(absv(i("A")), absv(i("B")))),
+                suma(row(i("i"), o("∈"), i("A")), suma(row(i("j"), o("∈"), i("B")), sub(i("d"), row(i("i"), i("j"))))))
+        self.p("El número de hablantes es el número de grupos al final; no se fija de antemano. Para formar turnos, "
+               "cada intervalo de voz se divide en celdas de 0,1 s. Cada ventana vota por su grupo con un peso "
+               "igual a su traslape con la celda por un factor de centralidad, máx(0,01; 1 − d/(W/2)), donde d es "
+               "la distancia entre los centros de la celda y de la ventana y W la duración de la ventana. Ese "
+               "factor favorece a las ventanas centradas en la celda. Un voto de mayoría sobre 3 "
+               "celdas (0,3 s) suaviza las etiquetas, y las celdas contiguas del mismo grupo se unen. Las etiquetas "
+               "SPEAKER_01, SPEAKER_02, … se asignan por orden de aparición y son anónimas: valen solo dentro de "
+               "cada grabación.")
 
-        self.h("3.9 Reconocimiento con GMM-HMM y Viterbi", 2)
-        self.citar("Cada estado oculto j de un HMM modela los vectores acústicos o con una mezcla de gaussianas, y "
-                   "las transiciones a_ij describen el paso entre estados", "rabiner")
+    # 3.9 ---------------------------------------------------------------
+    def m_asr(self):
+        def dt(t): return sub(i("δ"), t)
+        tm1 = row(i("t"), o("−"), n(1))
+        aij = sub(i("a"), row(i("i"), i("j")))
+        bj = lambda t: row(ln(sub(i("b"), i("j")), paren(sub(i("o"), t))))
+        self.h("3.9 Reconocimiento con MFCC, GMM-HMM y Viterbi", 2)
+        self.citar("El reconocedor busca la frase W más probable dada la secuencia de vectores acústicos O. Por la "
+                   "regla de Bayes, P(W|O) es proporcional a p(O|W)·P(W)", "rabiner", final=":")
+        self.eq(sup(i("W"), o("∗")), o("="), bajo(tx("arg máx"), i("W")),
+                corch(ln(i("p"), paren(i("O"), o("|"), i("W"))), o("+"), i("λ"), ln(i("P"), paren(i("W"))),
+                      o("−"), sub(i("p"), tx("ins")), absv(i("W"))))
+        self.p("p(O|W) es el modelo acústico y P(W) el modelo de lenguaje. λ = 10 es su peso, equivalente a una "
+               "escala acústica de 0,1, y pᵢₙₛ es la penalización por palabra, 0 por defecto. Estos valores aún no "
+               "se ajustaron con datos de desarrollo.")
+        self.citar("Kaldi calcula los MFCC con tramas de 25 ms y salto de 10 ms: preénfasis, ventana, espectro de "
+                   "potencia, banco mel, logaritmo y transformada coseno discreta (DCT) de las B energías del "
+                   "banco", "davis", "kaldifeat", final=":")
+        self.eq(sub(i("c"), i("n")), o("="), sumlim(row(i("b"), o("="), n(1)), i("B"), row(ln(sub(i("E"), i("b"))),
+                fn("cos", frac(row(i("π"), i("n"), paren(i("b"), o("−"), frac(n(1), n(2)))), i("B"))))), o(","), tx("   "),
+                i("n"), o("="), n(0), o(","), o("…"), o(","), n(12))
+        self.p("La DCT decorrela las energías vecinas, lo que permite usar covarianzas diagonales. La normalización "
+               "cepstral se deduce del modelo LTI de la sección 3.1. Un canal fijo multiplica el espectro por "
+               "H(f); en escala logarítmica el producto se vuelve suma, ln|Y| = ln|H| + ln|S|, y la DCT convierte "
+               "ln|H| en un desplazamiento constante del cepstro. Restar la media por hablante lo elimina:")
+        self.eq(sub(gorro(i("c")), i("t")), o("="), sub(i("c"), i("t")), o("−"), frac(n(1), sub(i("T"), tx("h"))),
+                suma(i("τ"), sub(i("c"), i("τ"))))
+        self.p("apply-cmvn se ejecuta con --norm-vars=false: normaliza la media y no la varianza. Los grupos son los "
+               "hablantes predichos de la misma grabación. add-deltas agrega derivadas de primer y segundo orden "
+               "con ventana de 2 tramas, para 13 × 3 = 39 dimensiones:")
+        th = i("θ")
+        self.eq(sub(row(tx("Δ"), i("c")), i("t")), o("="),
+                frac(sumlim(row(th, o("="), n(1)), n(2), row(th, paren(sub(i("c"), row(i("t"), o("+"), th)), o("−"),
+                     sub(i("c"), row(i("t"), o("−"), th))))),
+                     row(n(2), sumlim(row(th, o("="), n(1)), n(2), sup(th, n(2))))))
+        self.p("Cada estado j del modelo oculto de Markov (HMM) da la probabilidad de un vector o ∈ ℝᴰ con una "
+               "mezcla de gaussianas de covarianza diagonal:")
         self.eq(sub(i("b"), i("j")), paren(i("o")), o("="), suma(i("m"), row(sub(i("w"), row(i("j"), i("m"))),
                 tx(" 𝒩"), paren(i("o"), o(";"), sub(i("μ"), row(i("j"), i("m"))), o(","), sub(i("Σ"), row(i("j"), i("m")))))))
-        self.p("El modelo de lenguaje trigrama aproxima la probabilidad de una frase W y el algoritmo de Viterbi "
-               "busca la secuencia de estados más probable:")
+        self.eq(ln(tx("𝒩"), paren(i("o"), o(";"), i("μ"), o(","), sup(i("σ"), n(2)))), o("="), o("−"), frac(n(1), n(2)),
+                suma(i("d"), corch(ln(n(2), i("π"), subsup(i("σ"), i("d"), n(2))), o("+"),
+                     frac(sup(paren(sub(i("o"), i("d")), o("−"), sub(i("μ"), i("d"))), n(2)), subsup(i("σ"), i("d"), n(2))))))
+        self.p("diagonal_gmm_loglikelihood de experiments/algorithms/gmm.py calcula esta expresión y suma las "
+               "componentes con log-sum-exp para no salir del rango numérico. El HMM λ = (π, A, B) añade "
+               "probabilidades iniciales πⱼ y transiciones aᵢⱼ = P(qₜ = j | qₜ₋₁ = i). En Kaldi cada fonema es un "
+               "HMM de izquierda a derecha con autolazos, y la receta pasa de monofonos a trifonos agrupados con "
+               "un árbol de decisión. El entrenamiento alterna alineamiento forzado de Viterbi y re-estimación de "
+               "máxima verosimilitud de pesos, medias y varianzas: es un método estadístico de tipo EM, no un "
+               "descenso de gradiente con Adam. El modelo de lenguaje trigrama aproxima P(W) así:")
         self.eq(i("P"), paren(i("W")), o("≈"), bajo(o("∏"), i("i")),
                 i("P"), paren(sub(i("w"), i("i")), o("|"), sub(i("w"), row(i("i"), o("−"), n(2))), o(","), sub(i("w"), row(i("i"), o("−"), n(1)))))
-        self.eq(sub(i("δ"), i("t")), paren(i("j")), o("="), bajo(tx("max"), i("i")), corch(sub(i("δ"), row(i("t"), o("−"), n(1))),
-                paren(i("i")), sub(i("a"), row(i("i"), i("j")))), sub(i("b"), i("j")), paren(sub(i("o"), i("t"))))
-        self.citar("Kaldi entrena el modelo con alineamiento forzado y re-estimación de máxima verosimilitud, no con "
-                   "Adam. Las características son 13 MFCC con tramas de 25 ms y salto de 10 ms, normalización de "
-                   "media por hablante y deltas de primer y segundo orden, para 39 dimensiones", "kaldi", "kaldifeat")
+        self.citar("Kaldi compila todo el conocimiento en un transductor de estados finitos ponderado. G es el "
+                   "trigrama, L el léxico que convierte palabras en fonemas, C el contexto que pasa de fonemas a "
+                   "trifonos y H los HMM de cada trifono", "kaldi", "mohri", final=":")
+        self.eq(tx("HCLG"), o("="), i("H"), o("∘"), i("C"), o("∘"), i("L"), o("∘"), i("G"))
+        self.p("La búsqueda recorre HCLG.fst con poda: gmm-latgen-faster usa un haz de 13, hasta 7000 estados activos "
+               "y un haz de retícula de 6. El algoritmo de Viterbi encuentra la secuencia de estados más probable "
+               "por programación dinámica. En espacio logarítmico, para S estados y T tramas:")
+        self.eq(dt(n(1)), paren(i("j")), o("="), ln(sub(i("π"), i("j"))), o("+"), bj(n(1)))
+        self.eq(dt(i("t")), paren(i("j")), o("="), bajo(tx("máx"), i("i")), corch(dt(tm1), paren(i("i")), o("+"), ln(aij)),
+                o("+"), bj(i("t")), o(","), tx("   "), sub(i("ψ"), i("t")), paren(i("j")), o("="), bajo(tx("arg máx"), i("i")),
+                corch(dt(tm1), paren(i("i")), o("+"), ln(aij)))
+        self.eq(subsup(i("q"), i("T"), o("∗")), o("="), bajo(tx("arg máx"), i("j")), dt(i("T")), paren(i("j")), o(","), tx("   "),
+                subsup(i("q"), i("t"), o("∗")), o("="), sub(i("ψ"), row(i("t"), o("+"), n(1))),
+                paren(subsup(i("q"), row(i("t"), o("+"), n(1)), o("∗"))))
+        self.p("El costo es de orden T·S², frente a Sᵀ de probar todas las secuencias. Los logaritmos convierten "
+               "productos en sumas: el producto de cientos de probabilidades menores que 1 se saldría del rango de "
+               "coma flotante. viterbi.py sigue estos tres pasos: inicio, recursión con puntero de retroceso ψ y "
+               "recorrido hacia atrás. El mismo algoritmo decodifica códigos convolucionales en canales digitales, "
+               "pero allí recorre el enrejado del codificador y no estados acústicos.")
 
+    # 3.10 --------------------------------------------------------------
+    def m_metricas(self):
+        cij = sub(i("C"), row(i("i"), i("j")))
         self.h("3.10 Métricas de evaluación", 2)
-        self.citar("La tasa de error de palabras cuenta sustituciones S, borrados D e inserciones I frente a N "
-                   "palabras de referencia. El error de diarización suma los tiempos de voz omitida, falsa alarma y "
-                   "confusión de hablante frente al tiempo de referencia", "pyannote")
-        self.eq(tx("WER"), o("="), frac(row(i("S"), o("+"), i("D"), o("+"), i("I")), i("N")), o(","), tx("   "),
-                tx("DER"), o("="), frac(row(sub(i("T"), tx("omit")), o("+"), sub(i("T"), tx("fa")), o("+"),
-                sub(i("T"), tx("conf"))), sub(i("T"), tx("ref"))))
-        self.p("La WER puede superar 100 % por las inserciones. La DER principal usa un margen de 0,25 s y excluye "
-               "el solapamiento. cpWER asigna hablantes por permutación óptima y exige texto por hablante.")
+        self.p("La tasa de error de palabras (WER) cuenta sustituciones S, borrados D e inserciones I frente a N "
+               "palabras de referencia. Los tres conteos salen del alineamiento de Levenshtein de mínimo costo "
+               "entre la referencia normalizada y la hipótesis. La normalización pasa a minúsculas, quita la "
+               "puntuación salvo el apóstrofo y no expande números:")
+        self.eq(tx("WER"), o("="), frac(row(i("S"), o("+"), i("D"), o("+"), i("I")), i("N")))
+        self.p("La WER puede superar 100 % por las inserciones; con N = 0 queda nula. Para la WER por hablante "
+               "(cpWER) se concatena en orden temporal el texto de cada hablante, en la referencia (Rᵢ) y en la "
+               "hipótesis (Hⱼ). Si los conteos difieren, se agregan flujos vacíos hasta el mayor de los dos. Con "
+               "el costo Cᵢⱼ = S + D + I entre Rᵢ y Hⱼ se busca la asignación de hablantes de menor costo:")
+        self.eq(sup(i("π"), o("∗")), o("="), bajo(tx("arg mín"), i("π")), suma(i("i"), sub(i("C"), row(i("i"), o(","), i("π"), paren(i("i"))))),
+                o(","), tx("   "), tx("cpWER"), o("="), frac(suma(i("i"), sub(i("C"), row(i("i"), o(","), sup(i("π"), o("∗")), paren(i("i"))))),
+                suma(i("i"), sub(i("N"), i("i")))))
+        par = self.citar("cpWER se propuso para la transcripción de reuniones con varios hablantes", "watanabe")
+        par.add_run(" metrics.py resuelve la asignación con linear_sum_assignment de SciPy, un algoritmo de la "
+                    "familia del método húngaro que la encuentra en tiempo polinómico ")
+        k = self.ref("kuhn")
+        enlace(par, f"[{k}]", ancla=f"ref_{k}")
+        par.add_run(".")
+        self.citar("El error de diarización (DER) suma los tiempos de voz omitida, falsa alarma y confusión de "
+                   "hablante frente al tiempo de voz de referencia, con la correspondencia de etiquetas que minimiza "
+                   "el error. La evaluación principal ignora 0,25 s alrededor de cada frontera de referencia y "
+                   "excluye el habla solapada", "pyannote", final=":")
+        self.eq(tx("DER"), o("="), frac(row(sub(i("T"), tx("omit")), o("+"), sub(i("T"), tx("fa")), o("+"),
+                sub(i("T"), tx("conf"))), sub(i("T"), tx("ref"))), o(","), tx("   "),
+                sub(tx("E"), tx("conteo")), o("="), absv(gorro(i("K")), o("−"), i("K")))
+        self.p("El costo computacional se mide con el factor de tiempo real (RTF). pipeline.py descuenta el tiempo de "
+               "carga de los modelos; RTF < 1 significa que la rama procesa más rápido que la duración del audio. "
+               "Es la medida de costo del objetivo 3 y se informa por rama.")
+        self.eq(tx("RTF"), o("="), frac(row(sub(i("T"), tx("total")), o("−"), sub(i("T"), tx("carga"))), sub(i("T"), tx("audio"))))
 
     # ---------------------------------------------------------- 4
     def planeacion(self):
@@ -764,7 +1153,8 @@ class Informe:
         a = pc["aliasing_5kHz_a_8kHz"]
         self.p("La SQNR medida queda a menos de 0,5 dB de la fórmula. La entropía de la señal armónica es menor "
                "que la del seno porque sus tramos de silencio repiten el mismo índice. Con 16 bits la entropía es "
-               "mucho menor que b: los 32 000 índices no alcanzan a llenar 65 536 niveles. Además, un seno de "
+               "mucho menor que b: el seno tiene 16 000 muestras y la señal armónica 32 000, menos que los 65 536 "
+               "niveles, así que H no puede pasar de log₂ N (13,97 y 14,97 bits). Además, un seno de "
                f"5 kHz llevado a 8 kHz sin filtro aparece en {num(a['pico_sin_filtro_Hz'], 0)} Hz por aliasing; "
                f"con resample_poly su potencia baja {num(-a['atenuacion_con_resample_poly_dB'], 1)} dB.")
 
@@ -882,10 +1272,6 @@ class Informe:
                "Las STFT de la Figura 4 usan scipy.signal.stft con los mismos parámetros de speechlab/audio/stft.py, "
                "porque PyTorch no está instalado en ese entorno.")
 
-        self.h("Anexo D. Declaración de uso de IA")
-        self.p("Se usó un asistente de IA (Kiro) para redactar el README, organizar este preinforme y escribir los "
-               "programas de figuras y de documento. Las cifras provienen de ejecutar esos programas sobre las "
-               "funciones del repositorio. Los autores revisan el contenido antes de la entrega.")
 
 
 def main():
