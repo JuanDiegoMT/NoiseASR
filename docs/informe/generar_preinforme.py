@@ -208,6 +208,17 @@ def rango(valores, dec=1):
 ORIGINAL = {"train": (1427, 26), "dev": (1089, 26), "test": (92, 2), "ruido": (6, 6, 2)}
 PARTICIONES = [("train", "Entrenamiento (train)"), ("dev", "Desarrollo (dev)"), ("test", "Prueba (test)")]
 RUIDOS = {"white": "blanco", "pink": "rosa", "hum": "zumbido", "impulsive": "impulsivo"}
+RAMAS_ES = {"raw": "Sin mejora", "classical": "Clásica", "dae": "Autoencoder"}
+RUIDOS_E1 = {"white": "blanco", "hum": "zumbido", "environment": "impulsivo de prueba"}
+FECHA_ESTADO = "30 de noviembre de 2026"
+
+
+def pct(v, dec=1):
+    return "—" if v is None else f"{num(100 * v, dec)} %"
+
+
+def dec(v, d=2):
+    return "—" if v is None else num(v, d)
 
 
 class Informe:
@@ -217,6 +228,7 @@ class Informe:
         self.etiquetas = etiquetas or {}
         self.vistas: dict[str, int] = {}
         self.faltantes: set[str] = set()
+        self._hechos = None
         self.doc = Document(PLANTILLA)
         self.num = {"Figura": 0, "Tabla": 0, "Ecuacion": 0}
         self.marcadores = 0
@@ -295,7 +307,7 @@ class Informe:
         props.keywords = "diarización, reconocimiento de voz, ruido, PCM, Shannon, Kaldi"
         props.comments = ""
         props.language = "es-CO"
-        props.created = props.modified = datetime(2026, 11, 29)
+        props.created = props.modified = datetime(2026, 11, 30)
 
     # ---------------------------------------------------------- bloques
     def p(self, texto="", estilo_nombre="Normal", izquierda=False):
@@ -450,7 +462,7 @@ class Informe:
                   ("Universidad Nacional de Colombia", "Portada", 30),
                   ("Facultad de Ingeniería · Sede Bogotá", "Portada", 0),
                   ("Bogotá D. C., 30 de noviembre de 2026", "Portada", 14),
-                  ("Versión preliminar del 29 de noviembre de 2026", "Portada", 0)]
+                  (f"Versión preliminar del {FECHA_ESTADO}", "Portada", 0)]
         for texto, estilo_nombre, espacio in filas:
             par = self.p(texto, estilo_nombre)
             par.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -480,11 +492,18 @@ class Informe:
                    "potencia, sistemas lineales, transformada de Fourier, muestreo, PCM, entropía y capacidad de "
                    "canal", "lathi", "shannon",
                    final=f". La {self.nro('tab:temas')}, en la sección 4, resume esa relación.")
+        hechos = [x for x in ("E0", "E1", "E3") if self.exp(x)]
+        if hechos:
+            estado = ("los tres modelos ya están entrenados en el perfil smoke, y la sección 6 trae las primeras tasas "
+                      f"de error de palabras (WER) y de diarización (DER) medidas con voz en {self.lista_es(hechos)}.")
+        elif self.t.get("modelos"):
+            estado = ("los modelos ya están entrenados, pero todavía no hay tasas de error de palabras ni de "
+                      "diarización medidas con voz.")
+        else:
+            estado = "el entrenamiento de los modelos está pendiente, así que no hay tasas de error medidas con voz."
         self.p("Este preinforme sigue la estructura dada para el informe del proyecto final y describe el estado del "
-               f"29 de noviembre de 2026. El código y los datos de voz ya están listos y verificados ({num(total, 0)} "
-               "enunciados de LibriSpeech y 30 conversaciones de prueba, desarrollo y entrenamiento), y el "
-               "entrenamiento de los modelos está programado. Por eso todavía no incluye tasas de error de palabras "
-               "ni de diarización.")
+               f"{FECHA_ESTADO}. El código y los datos de voz están listos y verificados ({num(total, 0)} "
+               "enunciados de LibriSpeech y 30 conversaciones de prueba, desarrollo y entrenamiento), y " + estado)
 
     def planteamiento(self):
         self.h("2. Planteamiento del problema")
@@ -536,16 +555,41 @@ class Informe:
         s = self.t["stft_y_snr"]
         conv = self.t["datos_smoke"]["conversaciones"]
         error = cientifico(max([s["error_max_snr_realizada_dB"]] + [c["error_max_snr_db"] for c in conv.values()]))
-        self.tabla("Objetivos específicos, indicador y estado al 29 de noviembre de 2026.",
+        o2, o3, o4 = self.estado_objetivos()
+        self.tabla(f"Objetivos específicos, indicador y estado al {FECHA_ESTADO}.",
                    ["Objetivo", "Indicador", "Estado"], [
                        ["1. Ruido y PCM", "Error de SNR, SQNR y tasa R",
                         f"Cumplido con señales sintéticas y voz real; error de SNR ≤ {error} dB"],
-                       ["2. Misma entrada", "10 conversaciones de prueba y auditoría sin fugas",
-                        "Datos listos; ramas aún sin evaluar"],
-                       ["3. Métricas", "WER, DER, cpWER, conteo y RTF", "Pendiente: modelos sin entrenar"],
-                       ["4. Casos", "Un caso favorable y uno desfavorable por rama",
-                        f"Parcial: notch con {self.cifras_clave()['notch']} dB"],
+                       ["2. Misma entrada", "10 conversaciones de prueba y auditoría sin fugas", o2],
+                       ["3. Métricas", "WER, DER, cpWER, conteo y RTF", o3],
+                       ["4. Casos", "Un caso favorable y uno desfavorable por rama", o4],
                    ], [3.4, 5.6, 6.9], etiqueta="tab:objetivos")
+
+    @staticmethod
+    def lista_es(cosas):
+        cosas = list(cosas)
+        return cosas[0] if len(cosas) == 1 else ", ".join(cosas[:-1]) + " y " + cosas[-1]
+
+    def estado_objetivos(self):
+        """Estado de los objetivos 2 a 4, leído de los experimentos que sí corrieron."""
+        hechos = [x for x in ("E0", "E1", "E3") if self.exp(x)]
+        e0 = self.exp("E0")
+        if e0:
+            o2 = f"Cumplido: las tres ramas procesaron las mismas {e0['grabaciones']} conversaciones de prueba en E0"
+        else:
+            o2 = "Datos listos; ramas aún sin evaluar"
+        if len(hechos) == 3:
+            o3 = "Cumplido en el perfil smoke: medido en E0, E1 y E3"
+        elif hechos:
+            o3 = f"Parcial: medido en {self.lista_es(hechos)}"
+        else:
+            o3 = "Pendiente: sin corridas del benchmark" if self.t.get("modelos") else "Pendiente: modelos sin entrenar"
+        casos = self.hechos().get("obj4", {})
+        if len(casos) == len(RAMAS_ES):
+            o4 = "Cumplido en E1: un caso favorable y uno desfavorable por rama (sección 8.1)"
+        else:
+            o4 = f"Parcial: notch con {self.cifras_clave()['notch']} dB"
+        return o2, o3, o4
 
     # ---------------------------------------------------------- 3
     def marco(self):
@@ -1060,25 +1104,36 @@ class Informe:
         self.p("El proyecto avanza por fases. Cada fase deja una evidencia verificable antes de pasar a la "
                "siguiente, y el perfil pequeño smoke se valida antes de escalar al perfil final.")
         self.h("5.1 Fases y estado", 2)
-        self.tabla("Fases del proyecto y estado verificado al 29 de noviembre de 2026.",
+        m = self.t.get("modelos", {})
+        hechos = [x for x in ("E0", "E1", "E3", "E5") if self.exp(x)]
+        p0 = "WSL Ubuntu 24.04 con Python 3.11.18 y los 67 paquetes de requirements.lock; Kaldi en el commit fijado"
+        p0 += ", compilado el 30 de noviembre" if "asr" in m else ", compilación iniciada"
+        p2 = (f"Kaldi compilado; modelo tri1 entrenado (WER de desarrollo de {pct(m['asr']['defecto_dev']['wer'])})"
+              if m.get("asr", {}).get("defecto_dev") else "Código escrito; compilación y entrenamiento pendientes")
+        p3 = (f"Entrenado: {m['dae']['epocas']} épocas con Adam" if "dae" in m
+              else "Pruebas de gradiente y de Adam pasan; entrenamiento pendiente")
+        p4 = (f"Entrenados: modelo de hablante ({m['speaker']['epocas']} épocas) y umbral τ = "
+              f"{num(m['agrupamiento']['umbral'], 2)}" if "speaker" in m else "Pruebas pasan; entrenamiento pendiente")
+        p5 = ("Probada con modelos: validación y prueba de integración" if "validacion" in m
+              else "Pruebas de la API pasan; falta la prueba con modelos")
+        p7 = (f"Corridos en smoke: {self.lista_es(hechos)}" if hechos else "Código listo; corridas pendientes")
+        self.tabla(f"Fases del proyecto y estado verificado al {FECHA_ESTADO}.",
                    ["Fase", "Trabajo", "Estado y evidencia"], [
-                       ["P0", "Entorno y configuración",
-                        "WSL Ubuntu 24.04 con Python 3.11.18 y los 67 paquetes de requirements.lock; Kaldi en el "
-                        "commit fijado, compilación iniciada"],
+                       ["P0", "Entorno y configuración", p0],
                        ["P1", "Datos, manifiestos, DSP y PCM",
                         "Listo en smoke: descargas con MD5, particiones auditadas y 30 conversaciones; "
                         "speechlab/data reescrito"],
-                       ["P2", "Receta Kaldi y decodificador", "Código escrito; compilación y entrenamiento programados"],
-                       ["P3", "Autoencoder con Adam", "Pruebas de gradiente y de Adam pasan; entrenamiento programado"],
-                       ["P4", "VAD, modelo de hablante y agrupamiento",
-                        "Pruebas pasan; entrenamiento y ajuste del umbral programados"],
-                       ["P5", "Tubería de tres ramas", "Pruebas de la API pasan; falta la prueba con modelos"],
+                       ["P2", "Receta Kaldi y decodificador", p2],
+                       ["P3", "Autoencoder con Adam", p3],
+                       ["P4", "VAD, modelo de hablante y agrupamiento", p4],
+                       ["P5", "Tubería de tres ramas", p5],
                        ["P6", "API y página local", "Pruebas pasan; falta la demostración con micrófono"],
-                       ["P7", "Benchmark y reportes", "Código listo; corrida de E0, E1, E3 y E5 programada"],
+                       ["P7", "Benchmark y reportes", p7],
                        ["P8", "Extensiones", "GMM y Viterbi didácticos hechos; Huffman y códigos de canal diferidos"],
                    ], [1.4, 4.9, 9.6], etiqueta="tab:fases")
-        self.p("El estado sale de las pruebas y registros de esta copia, anotados en docs/VERIFICATION.md el 29 de "
-               "noviembre, y de docs/STATUS.md para el trabajo hecho antes en el equipo original.", izquierda=True)
+        self.p("El estado sale de las pruebas y registros de esta copia, anotados en docs/VERIFICATION.md el 29 y el "
+               "30 de noviembre, y de docs/STATUS.md para el trabajo hecho antes en el equipo original.",
+               izquierda=True)
 
         self.h("5.2 Herramientas y materiales", 2)
         self.tabla("Herramientas y materiales usados.", ["Elemento", "Detalle"], [
@@ -1200,15 +1255,19 @@ class Informe:
         self.tabla("Cronograma de trabajo.", ["Fecha", "Actividad", "Evidencia de cierre"], [
             ["24–25 nov.", "Código base, primeros datos smoke y pruebas (equipo original)", "STATUS.md y VERIFICATION.md"],
             ["28 nov.", "README en español, preinforme y controles DSP sintéticos", "trazabilidad.json"],
-            ["29 nov.", "speechlab/data reescrito, 48 pruebas, datos smoke y este preinforme",
+            ["29 nov.", "speechlab/data reescrito, 48 pruebas, datos smoke y el preinforme",
              "VERIFICATION.md y audit.json"],
-            ["29–30 nov.", "Compilar Kaldi, entrenar los tres modelos y correr E0, E1, E3 y E5 (programado)",
-             "artifacts/smoke y results/"],
+            ["30 nov., noche", "Autoencoder, modelo de hablante y umbral entrenados; Kaldi falló con LAPACK 3.12",
+             "artifacts/smoke y decisión 15"],
+            ["30 nov., día", "Kaldi compilado, ASR entrenado, validación y experimentos "
+                             + (self.lista_es([x for x in ("E0", "E1", "E3", "E5") if self.exp(x)])
+                                if any(self.exp(x) for x in ("E0", "E1", "E3", "E5")) else "en curso"),
+             "results/ y esta versión"],
             ["30 nov.", "Informe final y presentación", "Word, PDF y diapositivas"],
         ], [2.6, 7.6, 5.7], etiqueta="tab:cronograma")
         self.tabla("Riesgos identificados y respuesta prevista.", ["Riesgo", "Efecto", "Respuesta"], [
             ["Poca memoria libre en el equipo", "Compilación y entrenamiento lentos o detenidos",
-             "Correr de noche, sin otros programas, con 1 a 3 hilos"],
+             "Correr sin otros programas abiertos, con 2 hilos"],
             ["Entrenamiento solo en CPU", "Puede no terminar antes de la entrega",
              "Dos carriles en paralelo; todo recorte con --max-steps se declara"],
             ["Solo 2 hablantes de prueba", "No se mide en prueba el conteo de 3 a 6",
@@ -1237,8 +1296,10 @@ class Informe:
         total = sum(p["enunciados"] for p in part.values())
         self.h("6. Resultados y demostración", salto=True)
         self.p("Esta sección reúne lo que ya se midió. Cada cifra sale de un programa del repositorio y queda "
-               "registrada en docs/informe/trazabilidad.json o en docs/informe/pruebas.json (Anexo C). Todavía no "
-               "hay cifras de reconocimiento ni de diarización.", izquierda=True)
+               "registrada en docs/informe/trazabilidad.json o en docs/informe/pruebas.json (Anexo C). "
+               + ("Las cifras de reconocimiento y diarización salen de las corridas del benchmark que lista el "
+                  "Anexo C." if any(self.exp(x) for x in ("E0", "E1", "E3"))
+                  else "Todavía no hay cifras de reconocimiento ni de diarización."), izquierda=True)
         self.h("6.1 Protocolo y tipo de evidencia", 2)
         self.tabla("Tipo de evidencia de cada resultado.", ["Resultado", "Tipo", "Voz real", "Sección"], [
             ["Pruebas automáticas del código", "Ejecución de pytest y ruff", "No", "6.2"],
@@ -1249,8 +1310,12 @@ class Informe:
             ["Espectrogramas y SNR de salida", "Control sintético", "No", "6.6"],
             ["SQNR, entropía y tasa PCM", "Control sintético y cálculo", "No", "6.7"],
             ["Capacidad frente a tasa PCM (E5)", "Cálculo teórico", "No", "6.8"],
-            ["WER, DER, cpWER y conteo", "Medición con voz", "Pendiente", "6.9"],
-        ], [5.6, 4.7, 3.8, 1.8], etiqueta="tab:evidencia")
+            ["Entrenamiento de los modelos", "Medición en desarrollo",
+             "Sí, desarrollo" if self.t.get("modelos") else "Pendiente", "6.9"],
+            ["WER, DER, cpWER y conteo", "Medición con voz",
+             f"Sí, {self.exp('E0')['grabaciones']} conversaciones" if self.exp("E0") else "Pendiente", "6.10"],
+        ] + ([["Audio largo de 290 s", "Prueba de la tubería", "Sí", "6.11"]] if self.t.get("audio_largo") else []),
+            [5.6, 4.7, 3.8, 1.8], etiqueta="tab:evidencia")
         self.p("Un control sintético usa una señal armónica de 2 s con f0 = 150 Hz, 20 armónicos y tres tramos "
                "activos separados por silencios. No es voz: comprueba que cada bloque cumple la teoría del "
                "capítulo 4, pero no predice la WER.")
@@ -1268,11 +1333,15 @@ class Informe:
         self.tabla("Pruebas unitarias por archivo.", ["Archivo", "Pruebas", "Qué comprueban"],
                    filas + [["Total", total_pruebas, "Todas pasan; se excluye 1 prueba de integración"]],
                    [3.9, 2.1, 9.9], etiqueta="tab:pruebas")
-        self.p("La prueba excluida, tests/integration/test_real_models.py, necesita modelos entrenados y el corpus; "
-               "se correrá después del entrenamiento. ruff no encontró problemas («All checks passed!») y "
-               "scripts.health terminó con código 0, aunque reporta como faltantes los modelos y los binarios de "
-               "Kaldi, que todavía no existen. Las pruebas comprueban el código, no la calidad de un modelo "
-               "entrenado.")
+        integracion = pr.get("integracion")
+        self.p("La prueba excluida, tests/integration/test_real_models.py, necesita modelos entrenados y el corpus. "
+               + (f"Con los modelos ya entrenados se corrió aparte, el {fecha_es(integracion['fecha'])}, con "
+                  f"{integracion['comando']}, y terminó con «{integracion['resumen']}». " if integracion
+                  else "Se correrá después del entrenamiento. ")
+               + "ruff no encontró problemas («All checks passed!»). "
+               + pr.get("health_texto", "scripts.health terminó con código 0, aunque reporta como faltantes los "
+                                        "modelos y los binarios de Kaldi, que todavía no existen.")
+               + " Las pruebas comprueban el código, no la calidad de un modelo entrenado.", izquierda=True)
 
         self.h("6.3 Datos de voz preparados", 2)
         a = d["audit"]
@@ -1439,19 +1508,311 @@ class Informe:
                f"bit/s. Un PCM de 16 kHz y 16 bits necesita {num(peor['R_sobre_C'], 1)} veces esa capacidad. De los "
                f"{len(cap['casos'])} casos, {cabe}. Este resultado es teórico y no dice nada sobre la WER.")
 
-        self.h("6.9 Resultados de reconocimiento y diarización", 2)
-        self.tabla("Resultados de reconocimiento y diarización por experimento.",
-                   ["Experimento", "WER", "DER", "Conteo", "Estado"], [
-                       ["E0 voz limpia", "—", "—", "—", "Pendiente: modelos sin entrenar"],
-                       ["E1 ruido", "—", "—", "—", "Pendiente: modelos sin entrenar"],
-                       ["E3 muestreo y PCM", "—", "—", "—", "Pendiente: modelos sin entrenar"],
-                   ], [3.6, 1.8, 1.8, 2.0, 6.7], etiqueta="tab:voz")
-        self.p(f"La {self.nro('tab:voz')} queda sin cifras. En artifacts/ no hay todavía modelos ASR, DAE ni de "
-               "hablante, y scripts.health los reporta como faltantes. Compilar Kaldi, entrenar los tres modelos y "
-               "correr E0, E1 y E3 quedó programado para una corrida nocturna en WSL, porque la memoria libre del "
-               "equipo no alcanza mientras se usa. Las celdas se llenarán solo con salidas reales del benchmark, "
-               "con los recortes declarados en la sección 5.7. La demostración de la página local con micrófono "
-               "también depende de esos modelos.")
+        self.entrenamiento()
+        self.voz()
+        self.largo()
+
+    # ---------------------------------------------------------- datos de modelos y experimentos
+    def exp(self, nombre):
+        return self.t.get("experimentos", {}).get(nombre)
+
+    def agregado(self, nombre, **filtro):
+        return [a for a in (self.exp(nombre) or {}).get("agregado", [])
+                if all(a.get(k) == v for k, v in filtro.items())]
+
+    def celda(self, nombre, rama, **filtro):
+        filas = self.agregado(nombre, rama=rama, **filtro)
+        return filas[0] if len(filas) == 1 else None
+
+    @staticmethod
+    def sumada(filas, metrica="wer", peso="palabras"):
+        """Tasa con errores y denominadores sumados sobre varias condiciones (WER por palabras, DER por segundos)."""
+        validas = [a for a in filas if a and a[metrica] is not None and a[peso]]
+        total = sum(a[peso] for a in validas)
+        return sum(a[metrica] * a[peso] for a in validas) / total if total else None
+
+    def e1(self):
+        """{(ruido, snr): {rama: fila}} de E1 con turnos predichos."""
+        tabla = {}
+        for a in self.agregado("E1", referencia=False):
+            tabla.setdefault((a["ruido"], a["snr_db"]), {})[a["rama"]] = a
+        return tabla
+
+    def hechos(self):
+        """Cifras de los experimentos con voz para el análisis, las conclusiones y el cierre."""
+        if self._hechos is not None:
+            return self._hechos
+        h = {}
+        e0 = {r: self.celda("E0", r, referencia=False) for r in RAMAS_ES}
+        if all(e0.values()):
+            h["e0"] = e0
+            ref = {r: self.celda("E0", r, referencia=True) for r in RAMAS_ES}
+            h["e0_ref"] = ref if all(ref.values()) else None
+        tabla = self.e1()
+        if tabla:
+            h["e1"] = tabla
+            h["e1_total"] = {r: self.sumada([c.get(r) for c in tabla.values()]) for r in RAMAS_ES}
+            snrs = sorted({s for _, s in tabla})
+            h["e1_snr"] = (snrs[-1], snrs[0])
+            h["e1_extremos"] = {r: tuple(self.sumada([c.get(r) for (_, s), c in tabla.items() if s == x])
+                                         for x in (snrs[-1], snrs[0])) for r in RAMAS_ES}
+            h["e1_extremos_der"] = {r: tuple(self.sumada([c.get(r) for (_, s), c in tabla.items() if s == x],
+                                                         "der", "segundos_ref")
+                                             for x in (snrs[-1], snrs[0])) for r in RAMAS_ES}
+            gana = {}
+            for (ruido, _), c in tabla.items():
+                w = {r: a["wer"] for r, a in c.items() if a["wer"] is not None}
+                if len(w) == len(RAMAS_ES):
+                    lideres = [r for r, v in w.items() if v == min(w.values())]
+                    if len(lideres) == 1:
+                        gana.setdefault(ruido, {}).setdefault(lideres[0], 0)
+                        gana[ruido][lideres[0]] += 1
+            h["e1_gana"] = gana
+            zum = [c for (ruido, _), c in tabla.items() if ruido == "hum" and "classical" in c and "dae" in c
+                   and None not in (c["classical"]["wer"], c["dae"]["wer"])]
+            h["h2"] = (sum(c["classical"]["wer"] < c["dae"]["wer"] for c in zum),
+                       sum(c["dae"]["wer"] < c["classical"]["wer"] for c in zum), len(zum))
+            casos, total, ejemplo = 0, 0, None
+            for (ruido, s), c in sorted(tabla.items()):
+                base = c.get("raw")
+                for r in ("classical", "dae"):
+                    a = c.get(r)
+                    if not a or not base or None in (a["wer"], base["wer"], a["snr_salida_db"], base["snr_salida_db"]):
+                        continue
+                    total += 1
+                    if a["snr_salida_db"] > base["snr_salida_db"] and a["wer"] > base["wer"]:
+                        casos += 1
+                        if ejemplo is None or a["wer"] - base["wer"] > ejemplo[-1]:
+                            ejemplo = (r, ruido, s, base["snr_salida_db"], a["snr_salida_db"], base["wer"], a["wer"],
+                                       a["wer"] - base["wer"])
+            h["h3"] = (casos, total, ejemplo)
+            ganancia = {}
+            for (ruido, _), c in tabla.items():
+                a, base = c.get("dae"), c.get("raw")
+                if a and base and None not in (a["snr_salida_db"], base["snr_salida_db"]):
+                    ganancia.setdefault(ruido, []).append(a["snr_salida_db"] - base["snr_salida_db"])
+            h["dae_ganancia_snr"] = {k: sum(v) / len(v) for k, v in ganancia.items()}
+            casos4 = {}
+            for r in RAMAS_ES:
+                margenes = []
+                for (ruido, s), c in tabla.items():
+                    otras = [c[x]["wer"] for x in RAMAS_ES if x != r and x in c and c[x]["wer"] is not None]
+                    if r in c and c[r]["wer"] is not None and len(otras) == len(RAMAS_ES) - 1:
+                        margenes.append((sum(otras) / len(otras) - c[r]["wer"], ruido, s, c[r]["wer"],
+                                         sum(otras) / len(otras)))
+                if margenes:
+                    casos4[r] = (max(margenes), min(margenes))
+            h["obj4"] = casos4
+        e3 = {}
+        for a in self.agregado("E3", referencia=False):
+            e3[(a["fs"], a["bits"], a["snr_db"], a["rama"])] = a
+        if e3:
+            h["e3"] = e3
+            h["e3_limpio"] = {r: [(e3.get((fs, b, None, r)) or {}).get("wer") for fs, b in
+                                  ((16000, 16), (8000, 8), (4000, 4))] for r in RAMAS_ES}
+        self._hechos = h
+        return h
+
+    # ---------------------------------------------------------- 6.9-6.11
+    def entrenamiento(self):
+        m = self.t.get("modelos")
+        if not m:
+            return
+        dae, hab, agr, asr = m["dae"], m["speaker"], m["agrupamiento"], m.get("asr")
+        self.h("6.9 Entrenamiento de los modelos", 2)
+        limite = "sin límite de pasos" if dae["max_steps"] is None and hab["max_steps"] is None else \
+            "con un límite de pasos declarado en su manifiesto"
+        self.p(f"Los modelos se entrenaron el {FECHA_ESTADO} en el clon de WSL, solo con CPU y {limite}. Las cifras "
+               "de selección salen de la partición de desarrollo; ninguna usa prueba. La "
+               f"{self.nro('tab:entrenamiento')} las resume y la {self.nro('fig:fig_08_entrenamiento')} muestra su "
+               "evolución.")
+        rejilla = [x[0] for x in agr["rejilla"]]
+        filas = [
+            ["Autoencoder", f"{dae['enunciados']} enunciados con ruido; pérdida L1 y Adam; hasta "
+                            f"{dae['epocas_max']} épocas",
+             f"Mejor época {dae['mejor_epoca']} de {dae['epocas']}; SNR de {num(dae['snr_entrada_db'], 1)} a "
+             f"{num(dae['snr_salida_db'], 1)} dB en 3 mezclas"],
+            ["Hablante", f"{hab['hablantes']} hablantes; entropía cruzada y Adam; paciencia de {hab['paciencia']} "
+                         "épocas",
+             f"Mejor época {hab['mejor_epoca']} de {hab['epocas']}; EER de {pct(hab['eer'])} en 128 pares"],
+            ["Agrupamiento", f"Umbral τ de {num(min(rejilla), 2)} a {num(max(rejilla), 2)} en 10 conversaciones",
+             f"τ = {num(agr['umbral'], 2)}; DER de {pct(agr['der_dev'])}; error de conteo de "
+             f"{num(agr['error_conteo_dev'], 1)}"],
+        ]
+        if asr:
+            defecto, mejor = asr.get("defecto_dev"), asr.get("mejor_dev")
+            resultado = f"WER de {pct(defecto['wer'])} con λ = {num(asr['decode']['lm_weight'], 0)}" if defecto else "—"
+            if mejor and defecto and mejor["archivo"] != defecto["archivo"]:
+                resultado += f" ({pct(mejor['wer'])} con el mejor peso de la rejilla de Kaldi)"
+            filas.append(["ASR tri1 (Kaldi)", f"{num(self.t['datos_smoke']['particiones']['train']['enunciados'], 0)} "
+                                              f"enunciados; {num(asr['hojas'], 0)} estados y "
+                                              f"{num(asr['gaussianas'], 0)} gaussianas; trigrama podado", resultado])
+        self.tabla(f"Entrenamiento de los modelos y su medida en desarrollo ({FECHA_ESTADO}).",
+                   ["Modelo", "Datos y criterio", "Resultado en desarrollo"], filas, [3.0, 6.4, 6.5],
+                   etiqueta="tab:entrenamiento")
+        self.figura("fig_08_entrenamiento", "Entrenamiento: pérdida y SNR del autoencoder, EER del modelo de "
+                    "hablante y rejilla del umbral de agrupamiento, todo en desarrollo.",
+                    "Cuatro paneles: pérdidas decrecientes, SNR que salta sobre la entrada hacia la época 22, EER "
+                    "irregular y DER que baja al subir el umbral.")
+        por_epoca = dae.get("snr_salida_por_epoca") or []
+        primera = next((k + 1 for k, v in enumerate(por_epoca) if v > dae["snr_entrada_db"]), None)
+        if primera and primera > 1:
+            self.p(f"Durante las primeras {primera - 1} épocas la SNR de salida del autoencoder quedó por debajo de "
+                   f"la de entrada ({num(min(por_epoca[:primera - 1]), 1)} a {num(max(por_epoca[:primera - 1]), 1)} "
+                   f"dB frente a {num(dae['snr_entrada_db'], 1)} dB): la red aún dañaba la señal. Desde la época "
+                   f"{primera} la superó. Estas SNR son de 3 mezclas fijas de 2 s a 5 dB, así que solo sirven para "
+                   "seguir el entrenamiento, no para comparar ramas.")
+        self.p("La EER se calcula con hablantes de desarrollo no vistos: 64 pares de enunciados del mismo hablante "
+               "y 64 de hablantes distintos. Cada par mal ordenado mueve la cifra cerca de 0,8 puntos, y por eso la "
+               "curva sube y baja.")
+        if agr["umbral"] >= max(rejilla) - 1e-9:
+            self.p(f"El umbral elegido, τ = {num(agr['umbral'], 2)}, es el último valor de la rejilla. El mejor "
+                   "umbral podría estar por encima, así que conviene ampliar la búsqueda.")
+        if asr and asr.get("defecto_dev"):
+            d = asr["defecto_dev"]
+            self.p(f"La WER del ASR se mide en dev-clean-2 ({num(d['palabras'], 0)} palabras): enunciados sueltos de "
+                   "voz leída y limpia, con la segmentación de referencia. Es una cota optimista para las "
+                   "conversaciones, que además pasan por detección de voz y diarización. Los experimentos usan la "
+                   f"configuración por defecto, λ = {num(asr['decode']['lm_weight'], 0)} y penalización "
+                   f"{num(asr['decode']['word_insertion_penalty'], 0)}, no la mejor de la rejilla.")
+        v = m.get("validacion")
+        if v:
+            self.p(f"scripts.validate_models procesó la conversación {v['grabacion']} con las tres ramas y escribió "
+                   "artifacts/smoke/validated.json, la marca que exige el perfil final.", izquierda=True)
+
+    def voz(self):
+        h = self.hechos()
+        self.h("6.10 Reconocimiento y diarización con voz", 2)
+        if not any(self.exp(x) for x in ("E0", "E1", "E3")):
+            self.p("Todavía no hay resultados del benchmark: las celdas de WER y DER se llenarán solo con sus "
+                   "salidas reales.")
+            return
+        self.p("Los experimentos usan las conversaciones de prueba, con hablantes y ruido no vistos al entrenar. "
+               "Cada condición pasa por las tres ramas con los mismos modelos congelados. La WER compara el texto "
+               "de toda la conversación en orden temporal, sin mirar el hablante; la DER usa un collar de 0,25 s. "
+               "Las tasas suman errores y denominadores de todas las grabaciones de la condición.")
+        e0 = self.exp("E0")
+        if "e0" in h:
+            a, ref, cp = h["e0"], h["e0_ref"] or {}, e0.get("cpwer_medio", {})
+            self.p(f"La {self.nro('tab:e0')} da los resultados con voz limpia (E0): {e0['grabaciones']} "
+                   f"conversaciones y {num(a['raw']['palabras'], 0)} palabras de referencia por rama.")
+            self.tabla("E0, voz limpia: resultados por rama.",
+                       ["Rama", "WER", "WER con turnos de ref.", "cpWER medio", "DER", "Error de conteo",
+                        "Conteo exacto", "RTF"],
+                       [[RAMAS_ES[r], pct(a[r]["wer"]), pct((ref.get(r) or {}).get("wer")), pct(cp.get(f"{r}|False")),
+                         pct(a[r]["der"]), dec(a[r]["error_conteo"], 1), pct(a[r]["conteo_exacto"], 0),
+                         dec(a[r]["rtf"], 2)] for r in RAMAS_ES],
+                       [2.6, 1.7, 2.3, 1.9, 1.6, 1.9, 1.9, 1.5], etiqueta="tab:e0")
+            orden = sorted(RAMAS_ES, key=lambda r: (a[r]["wer"] is None, a[r]["wer"]))
+            texto = (f"Con turnos predichos, la menor WER fue la de la rama {RAMAS_ES[orden[0]].lower()} "
+                     f"({pct(a[orden[0]]['wer'])}) y la mayor, la de la rama {RAMAS_ES[orden[-1]].lower()} "
+                     f"({pct(a[orden[-1]]['wer'])}).")
+            if h["e0_ref"]:
+                texto += (" Con los turnos de referencia la WER sin mejora fue "
+                          f"{pct(ref['raw']['wer'])}: la diferencia con {pct(a['raw']['wer'])} es el error que suman "
+                          "la detección de voz y la diarización.")
+            self.p(texto)
+            ic = (e0.get("raw_menos_dae") or {}).get("False", {}).get("wer") or {}
+            if ic.get("pairs"):
+                bajo, alto = ic["ci95_pp"]
+                lectura = ("el intervalo incluye el cero, así que la diferencia no es concluyente"
+                           if bajo <= 0 <= alto else "el autoencoder redujo la WER" if bajo > 0
+                           else "el autoencoder aumentó la WER")
+                self.p(f"La diferencia pareada de WER, sin mejora menos autoencoder, fue de {num(ic['mean_difference_pp'], 1)} "
+                       f"puntos, con un intervalo de confianza del 95 % de {num(bajo, 1)} a {num(alto, 1)} puntos "
+                       f"({ic['pairs']} pares, remuestreo con {ic['replicates']} réplicas): {lectura}.")
+            self.p(f"La DER con turnos predichos fue de {pct(a['raw']['der'])} sin mejora, {pct(a['classical']['der'])} "
+                   f"con la rama clásica y {pct(a['dae']['der'])} con el autoencoder. El factor de tiempo real medio "
+                   f"fue {dec(a['raw']['rtf'], 2)}, {dec(a['classical']['rtf'], 2)} y {dec(a['dae']['rtf'], 2)}"
+                   + (": las tres ramas procesan más rápido que la duración del audio."
+                      if all(a[r]["rtf"] is not None and a[r]["rtf"] < 1 for r in RAMAS_ES) else "."))
+        if "e1" in h:
+            tabla = h["e1"]
+            alto, bajo = h["e1_snr"]
+            self.p(f"La {self.nro('fig:fig_09_ruido_e1')} muestra E1: ruido blanco, zumbido e impulsivo de prueba de "
+                   f"{num(bajo, 0)} a {num(alto, 0)} dB, con {self.exp('E1')['grabaciones']} conversaciones por "
+                   f"condición y turnos predichos. La {self.nro('tab:e1')} da los valores.")
+            self.figura("fig_09_ruido_e1", "E1: WER (arriba) y DER (abajo) frente a la SNR acústica, por tipo de "
+                        "ruido y rama, con turnos predichos.",
+                        "Seis paneles con tres curvas cada uno, una por rama, de −10 a 30 dB.")
+            filas = []
+            for ruido in RUIDOS_E1:
+                for snr in sorted({s for (r, s) in tabla if r == ruido}):
+                    c = tabla[(ruido, snr)]
+                    filas.append([RUIDOS_E1[ruido].capitalize(), num(snr, 0),
+                                  *[pct((c.get(r) or {}).get("wer")) for r in RAMAS_ES],
+                                  *[pct((c.get(r) or {}).get("der")) for r in RAMAS_ES]])
+            self.tabla("E1: WER y DER por ruido, SNR acústica y rama (turnos predichos).",
+                       ["Ruido", "SNR (dB)", "WER sin mejora", "WER clásica", "WER autoenc.", "DER sin mejora",
+                        "DER clásica", "DER autoenc."], filas, [2.9, 1.4, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9],
+                       etiqueta="tab:e1")
+            tot, ext = h["e1_total"], h["e1_extremos"]
+            self.p(f"Sumando las {len(tabla)} condiciones, la WER fue de {pct(tot['raw'])} sin mejora, "
+                   f"{pct(tot['classical'])} con la rama clásica y {pct(tot['dae'])} con el autoencoder. Sin mejora, "
+                   f"la WER pasó de {pct(ext['raw'][0])} a {num(alto, 0)} dB a {pct(ext['raw'][1])} a "
+                   f"{num(bajo, 0)} dB.")
+            partes = []
+            for ruido, nombre in RUIDOS_E1.items():
+                g = h["e1_gana"].get(ruido, {})
+                n_snr = len({s for (r, s) in tabla if r == ruido})
+                if g:
+                    partes.append(f"con ruido {nombre}, " + ", ".join(
+                        f"la rama {RAMAS_ES[r].lower()} en {k}" for r, k in sorted(g.items(), key=lambda x: -x[1]))
+                        + f" de {n_snr}")
+            if partes:
+                self.p("Rama con menor WER por nivel de SNR, sin contar empates: " + "; ".join(partes) + ".")
+        e3 = h.get("e3")
+        if e3:
+            self.p(f"La {self.nro('tab:e3')} da E3: la señal se lleva a fs y b antes de volver a 16 kHz, sin ruido "
+                   f"y con ruido blanco a 5 dB, con {self.exp('E3')['grabaciones']} conversaciones por condición.")
+            filas = [[f"{fs // 1000} kHz", b, num(fs * b / 1000, 0),
+                      *[pct((e3.get((fs, b, None, r)) or {}).get("wer")) for r in RAMAS_ES],
+                      *[pct((e3.get((fs, b, 5.0, r)) or {}).get("wer")) for r in RAMAS_ES]]
+                     for fs in (4000, 8000, 16000) for b in (4, 8, 16)]
+            self.tabla("E3: WER por frecuencia de muestreo, bits por muestra y rama (turnos predichos).",
+                       ["fs", "b", "R (kbit/s)", "Sin mejora", "Clásica", "Autoenc.", "Sin mejora 5 dB",
+                        "Clásica 5 dB", "Autoenc. 5 dB"], filas, [1.6, 0.9, 1.6, 1.8, 1.7, 1.7, 2.2, 2.2, 2.2],
+                       etiqueta="tab:e3")
+            limpio = h["e3_limpio"]["raw"]
+            if None not in limpio:
+                self.p(f"Sin ruido y sin mejora, la WER fue de {pct(limpio[0])} con 16 kHz y 16 bits (256 kbit/s), "
+                       f"{pct(limpio[1])} con 8 kHz y 8 bits (64 kbit/s) y {pct(limpio[2])} con 4 kHz y 4 bits "
+                       "(16 kbit/s).")
+        fallas = []
+        for x in ("E0", "E1", "E3"):
+            e = self.exp(x)
+            if not e:
+                continue
+            texto = f"{x}: {e['completas']} de {e['filas']} resultados de rama completos"
+            if e["fallas"]:
+                texto += " y " + ", ".join(f"{k} fallas de tipo {c}" for c, k in e["codigos_falla"].items())
+            if e["parcial"]:
+                texto += "; la corrida se detuvo antes de terminar y estas cifras usan las filas guardadas"
+            fallas.append(texto)
+        self.p("Estado de las corridas (Anexo C): " + "; ".join(fallas) + ".")
+
+    def largo(self):
+        a = self.t.get("audio_largo")
+        if not a:
+            return
+        self.h("6.11 Audio largo", 2)
+        dur = a.get("duracion_s")
+        self.p("Para revisar el problema de los audios grandes se unieron las conversaciones de prueba con ruido y "
+               f"se recortó el resultado a {num(dur, 0) if dur else '290'} s, dentro del límite de 300 s. El audio "
+               "pasó por scripts.run_demo con las tres ramas.")
+        ramas = a.get("ramas") or {}
+        if a["estado"] == "completed" and ramas:
+            lenta = max(ramas, key=lambda r: ramas[r]["segundos"] or 0)
+            self.p(f"Terminó en las tres ramas, en {num(a['segundos_totales'], 0)} s en total. El factor de tiempo "
+                   "real fue " + ", ".join(f"{dec(ramas[r]['rtf'], 2)} en la rama {RAMAS_ES[r].lower()}"
+                                           for r in RAMAS_ES if r in ramas) + ". La rama más lenta, "
+                   f"{RAMAS_ES[lenta].lower()}, tardó {num(ramas[lenta]['segundos'], 0)} s contando todos sus pasos.")
+        else:
+            errores = ", ".join(f"{RAMAS_ES.get(r, r).lower()}: {b['error']}" for r, b in ramas.items() if b["error"])
+            self.p(f"No terminó completo: estado {a['estado']}" + (f" ({errores})" if errores else "") + ".")
+        self.p("Antes, gmm-latgen-faster tenía un límite fijo de 180 s para todos los turnos de una grabación. "
+               "Ahora el límite es 180 s más 4 s por segundo de audio (speechlab/models/kaldi_adapter.py), para que "
+               "un audio largo o ruidoso dentro del rango permitido no se corte.", izquierda=True)
 
     # ---------------------------------------------------------- 7
     def cifras_clave(self):
@@ -1470,15 +1831,86 @@ class Informe:
             "capacidad": num(t["capacidad"]["C_8kHz_20dB_bps"] / 1000, 2),
         }
 
+    def evidencia(self, cual):
+        """Evidencia de cada hipótesis, escrita solo con lo que midieron los experimentos."""
+        h, k = self.hechos(), self.cifras_clave()
+        if cual == "H1":
+            if "e1" not in h:
+                return "Ninguna con voz todavía"
+            alto, bajo = h["e1_snr"]
+            w, d = h["e1_extremos"], h["e1_extremos_der"]
+            sube_w = sum(None not in w[r] and w[r][1] > w[r][0] for r in RAMAS_ES)
+            sube_d = sum(None not in d[r] and d[r][1] > d[r][0] for r in RAMAS_ES)
+            return (f"Sin mejora, la WER pasó de {pct(w['raw'][0])} a {num(alto, 0)} dB a {pct(w['raw'][1])} a "
+                    f"{num(bajo, 0)} dB, y la DER de {pct(d['raw'][0])} a {pct(d['raw'][1])}. Entre esos extremos la "
+                    f"WER sube en {sube_w} de 3 ramas y la DER en {sube_d} de 3")
+        if cual == "H2":
+            base = f"Control sintético: el notch quita 60 Hz pero deja los armónicos ({k['notch']} dB)"
+            if not h.get("h2") or not h["h2"][2]:
+                return base
+            clas, dae, n = h["h2"]
+            return (f"Con zumbido, la rama clásica tuvo menor WER que el autoencoder en {clas} de {n} SNR, y el "
+                    f"autoencoder en {dae}. {base}")
+        if cual == "H3":
+            if not h.get("h3") or not h["h3"][1]:
+                return "Ninguna con voz todavía"
+            casos, total, ej = h["h3"]
+            if not casos:
+                return f"En los {total} casos de E1, ninguna rama subió a la vez la SNR de salida y la WER"
+            r, ruido, s, snr0, snr1, w0, w1, _ = ej
+            return (f"En {casos} de {total} casos de E1 una rama subió la SNR de salida y también la WER. Ejemplo: "
+                    f"rama {RAMAS_ES[r].lower()}, ruido {RUIDOS_E1[ruido]} a {num(s, 0)} dB: SNR de {num(snr0, 1)} a "
+                    f"{num(snr1, 1)} dB y WER de {pct(w0)} a {pct(w1)}")
+        if cual == "H4":
+            base = "Tasa verificada: los bits contados son fs·b"
+            limpio = h.get("e3_limpio", {}).get("raw")
+            if not limpio or None in limpio:
+                return base
+            return (f"{base}. Sin mejora y sin ruido, la WER fue de {pct(limpio[0])} a 256 kbit/s, {pct(limpio[1])} "
+                    f"a 64 kbit/s y {pct(limpio[2])} a 16 kbit/s")
+        g = h.get("dae_ganancia_snr")
+        if not g:
+            return "Datos listos: hablantes y ruido de prueba no vistos al entrenar"
+        vistos = [f"{num(g[x], 1)} dB con ruido {RUIDOS_E1[x]}" for x in ("white", "hum") if x in g]
+        texto = ("En promedio sobre las SNR de E1, el autoencoder cambió la SNR de salida en " + self.lista_es(vistos)
+                 + ", categorías vistas al entrenar")
+        if "environment" in g:
+            texto += f", y en {num(g['environment'], 1)} dB con el impulsivo, no visto"
+        return texto + ". E2 está pendiente"
+
     def analisis(self):
         k = self.cifras_clave()
         d = self.t["datos_smoke"]
         self.h("7. Análisis y discusión", salto=True)
         self.h("7.1 Interpretación de los resultados", 2)
+        h = self.hechos()
         self.p("Los controles confirman que los bloques de señal cumplen la teoría: la mezcla fija la SNR pedida, "
                "los filtros tienen la respuesta esperada, la cuantización sigue 6,02 dB por bit y la tasa PCM se "
-               "puede contar en bits. Esto da confianza en las entradas de los experimentos con voz, pero no "
-               "responde la pregunta de investigación.")
+               "puede contar en bits. Esto da confianza en las entradas de los experimentos con voz"
+               + (". Las mediciones de la sección 6.10 dan una primera respuesta a la pregunta de investigación, "
+                  "con los límites del perfil smoke." if "e0" in h or "e1" in h
+                  else ", pero no responde la pregunta de investigación."))
+        if "e0" in h or "e1" in h:
+            partes = []
+            if "e0" in h:
+                a = h["e0"]
+                partes.append(f"con voz limpia (E0) la WER fue de {pct(a['raw']['wer'])} sin mejora, "
+                              f"{pct(a['classical']['wer'])} con la rama clásica y {pct(a['dae']['wer'])} con el "
+                              "autoencoder")
+            if "e1" in h:
+                t = h["e1_total"]
+                partes.append(f"sumando las condiciones con ruido (E1) fue de {pct(t['raw'])}, "
+                              f"{pct(t['classical'])} y {pct(t['dae'])}")
+            texto = "En el perfil smoke, " + "; ".join(partes) + "."
+            if "e1" in h and None not in h["e1_total"].values():
+                t = h["e1_total"]
+                for r in ("dae", "classical"):
+                    verbo = "redujo" if t[r] < t["raw"] else "no redujo"
+                    texto += (f" En el total de E1, la rama {RAMAS_ES[r].lower()} {verbo} la WER frente a la señal "
+                              "sin mejora.")
+            texto += (" Con pocas conversaciones por condición y los mismos 2 hablantes de prueba, las diferencias "
+                      "de pocos puntos pueden deberse al azar.")
+            self.p(texto)
         self.p("Los datos reales añaden dos evidencias. El paquete speechlab/data se reescribió desde cero y "
                "reproduce los conteos del equipo original: el mismo número de enunciados, hablantes y archivos de "
                "ruido por partición. Además, la SNR pedida se cumple con voz real incluso cuando la ganancia común es menor "
@@ -1493,15 +1925,13 @@ class Informe:
                "en el enlace puede llevar voz muy ruidosa, y una voz limpia puede necesitar más tasa que la "
                f"disponible. La {self.nro('tab:hipotesis')} resume qué evidencia hay hoy para cada hipótesis.")
         self.tabla("Estado de las hipótesis del planteamiento.", ["Hipótesis", "Evidencia actual", "Prueba"], [
-            ["H1. Con menos SNR suben la WER y la DER", "Ninguna con voz todavía", "E1"],
-            ["H2. Un filtro clásico puede superar al autoencoder ante el zumbido",
-             f"El notch quita 60 Hz pero deja los armónicos: {k['notch']} dB", "E1 con zumbido"],
-            ["H3. Mejor SNR no garantiza menor WER ni menor DER", "Ninguna con voz todavía", "E1"],
-            ["H4. Menos fs y b bajan la tasa y pueden dañar el reconocimiento",
-             "Tasa verificada: los bits contados son fs·b", "E3"],
-            ["H5. Con hablantes y ruidos no vistos el desempeño cambia",
-             "Datos listos: hablantes y ruido de prueba no vistos al entrenar", "E1 y E2"],
-        ], [6.2, 6.4, 3.3], etiqueta="tab:hipotesis")
+            ["H1. Con menos SNR suben la WER y la DER", self.evidencia("H1"), "E1"],
+            ["H2. Un filtro clásico puede superar al autoencoder ante el zumbido", self.evidencia("H2"),
+             "E1 con zumbido"],
+            ["H3. Mejor SNR no garantiza menor WER ni menor DER", self.evidencia("H3"), "E1"],
+            ["H4. Menos fs y b bajan la tasa y pueden dañar el reconocimiento", self.evidencia("H4"), "E3"],
+            ["H5. Con hablantes y ruidos no vistos el desempeño cambia", self.evidencia("H5"), "E1 y E2"],
+        ], [5.4, 7.4, 3.1], etiqueta="tab:hipotesis")
 
         self.h("7.2 Dificultades y cómo se superaron", 2)
         des = d["descargas"]
@@ -1515,8 +1945,8 @@ class Informe:
              "coinciden con el equipo original (decisión 14 de docs/DECISIONS.md)"],
             ["Poca memoria libre: entre 0,3 y 1,9 GB de 15,9 GB con el equipo en uso",
              "Compilar Kaldi competía con el trabajo diario",
-             "Se detuvo la compilación. Kaldi y el entrenamiento pasan a una corrida nocturna con 3 hilos y dos "
-             "carriles en paralelo"],
+             "Se detuvo la compilación. Kaldi y el entrenamiento pasaron a corridas sin uso del equipo, con 2 hilos "
+             "y dos carriles en paralelo"],
             ["Espejos de descarga lentos: 0,07 y 0,5 MB/s", f"Horas para bajar {num(voz, 0)} MB de voz",
              "Descarga desde www.openslr.org a unos 1,15 MB/s; scripts.download_data verificó igual el MD5 "
              "publicado"],
@@ -1529,11 +1959,38 @@ class Informe:
             ["Solo 2 hablantes en la partición de prueba de smoke",
              "No se mide en prueba el conteo de 3 a 6 hablantes",
              "Se declara; el perfil final usará test-clean, con 40 hablantes"],
+            ["Kaldi no compilaba con las cabeceras LAPACK 3.12 de Ubuntu 24.04", "Sin ASR después de la noche",
+             "Copia de lapack.h con LAPACK_FORTRAN_STRLEN_END apagado, sin tocar Kaldi (decisión 15)"
+             + ("; compiló en 43 min con 2 hilos" if "asr" in self.t.get("modelos", {}) else "")],
+            ["La receta del ASR no encontraba fstcompile ni arpa2fst", "El entrenamiento del ASR se detuvo a los 20 s",
+             "path.sh con tools/openfst/bin, como la receta original, y lmbin en la compilación"],
+            ["El benchmark escribía sus resultados solo al final", "Una corrida detenida no dejaba cifras",
+             "Cada fila se guarda al terminar; scripts/rebuild_report.py arma el reporte de una corrida parcial"],
+            ["Límite fijo de 180 s para decodificar una grabación", "Un audio largo o ruidoso podía fallar con "
+                                                                  "PROCESS_TIMEOUT",
+             "180 s más 4 s por segundo de audio"
+             + ("; el audio de 290 s terminó" if (self.t.get("audio_largo") or {}).get("estado") == "completed"
+                else "")],
         ], [5.4, 4.3, 6.2], etiqueta="tab:dificultades")
 
         self.h("7.3 Limitaciones", 2)
-        self.lista([
-            "Todavía no hay modelos entrenados, así que no hay WER, DER, cpWER ni RTF.",
+        e0, e1, e3 = self.exp("E0"), self.exp("E1"), self.exp("E3")
+        if not self.t.get("modelos"):
+            primera = ["Todavía no hay modelos entrenados, así que no hay WER, DER, cpWER ni RTF."]
+        elif not (e0 or e1 or e3):
+            primera = ["Los modelos están entrenados, pero faltan las corridas del benchmark."]
+        else:
+            partes = ([f"{e0['grabaciones']} conversaciones en E0"] if e0 else []) + \
+                     [f"{e['grabaciones']} por condición en {x}" for x, e in (("E1", e1), ("E3", e3)) if e]
+            primera = [f"Los resultados con voz son del perfil smoke: {self.lista_es(partes)}, todas con los mismos 2 "
+                       "hablantes de prueba. Con tan pocos datos, las diferencias pequeñas entre ramas no son "
+                       "concluyentes.",
+                       *(["E1 y E3 usan solo turnos predichos, así que no separan el error del ASR del de la "
+                          "diarización."] if (e1 or e3) and not any(
+                           a["referencia"] for e in (e1, e3) if e for a in e["agregado"]) else []),
+                       "Los modelos se entrenaron con pocos datos, unas 5 h de voz para el ASR y como máximo 1 h "
+                       "para el autoencoder, y solo con CPU."]
+        self.lista(primera + [
             "Los controles de DSP usan una señal sintética que no es voz.",
             f"Las figuras y los controles se generaron en Windows con Python {self.t['entorno']['python']}, distinto "
             "del entorno fijado; las pruebas del código sí se corrieron en el entorno fijado.",
@@ -1542,6 +1999,43 @@ class Informe:
         ])
 
     # ---------------------------------------------------------- 8
+    def conclusiones_voz(self, k):
+        """Conclusiones de los objetivos 2 a 4 con lo que midieron los experimentos."""
+        h = self.hechos()
+        e0, e1, e3 = self.exp("E0"), self.exp("E1"), self.exp("E3")
+        if e0:
+            otros = [f"{e['grabaciones']} por condición en {x}" for x, e in (("E1", e1), ("E3", e3)) if e]
+            o2 = (f"Objetivo 2, cumplido. Las tres ramas procesaron la misma entrada por condición: {e0['grabaciones']} "
+                  "conversaciones de prueba en E0" + (", " + self.lista_es(otros) if otros else "")
+                  + ", con 2 hablantes no vistos y sin fugas entre particiones.")
+        else:
+            o2 = ("Objetivo 2, condición de datos cumplida. Hay 10 conversaciones de prueba con 2 hablantes no vistos "
+                  "y la auditoría no encontró fugas entre particiones. Falta pasar esas conversaciones por las tres "
+                  "ramas.")
+        hechos = [x for x in ("E0", "E1", "E3") if self.exp(x)]
+        if hechos:
+            alcance = "cumplido en el perfil smoke" if len(hechos) == 3 else "parcial"
+            o3 = (f"Objetivo 3, {alcance}. WER, DER, error de conteo y RTF se midieron en {self.lista_es(hechos)}, y "
+                  "la cpWER por grabación en cada corrida. Los numeradores, denominadores y la configuración quedan en "
+                  "results/ (Anexo C).")
+        else:
+            o3 = ("Objetivo 3, pendiente. El código de WER, cpWER y DER pasa sus pruebas, pero todavía no hay "
+                  "corridas con los modelos.")
+        sintetico = (f"En el control sintético, el notch de 60 Hz mejora solo {k['notch']} dB porque deja los "
+                     f"armónicos del zumbido, y el pasa-banda gana {k['rosa']} dB con ruido rosa.")
+        casos = h.get("obj4", {})
+        if len(casos) == len(RAMAS_ES):
+            partes = []
+            for r, (mejor, peor) in casos.items():
+                partes.append(f"rama {RAMAS_ES[r].lower()}, mejor caso con ruido {RUIDOS_E1[mejor[1]]} a "
+                              f"{num(mejor[2], 0)} dB (WER de {pct(mejor[3])} frente a {pct(mejor[4])} de las otras dos) "
+                              f"y peor caso con ruido {RUIDOS_E1[peor[1]]} a {num(peor[2], 0)} dB ({pct(peor[3])} frente a "
+                              f"{pct(peor[4])})")
+            o4 = "Objetivo 4, cumplido en E1: " + "; ".join(partes) + ". " + sintetico
+        else:
+            o4 = ("Objetivo 4, parcial. " + sintetico + " Faltan los casos del autoencoder y de la señal sin mejora.")
+        return [o2, o3, o4]
+
     def conclusiones(self):
         k = self.cifras_clave()
         self.h("8. Conclusiones y recomendaciones")
@@ -1551,21 +2045,34 @@ class Informe:
             f"lo sumo {k['error_sint']} dB en {k['pares']} pares sintéticos y {k['error_conv']} dB en 30 "
             f"conversaciones, frente a la meta de 0,01 dB. La SQNR medida queda a {k['sqnr']} dB de la fórmula "
             "(meta: 1 dB) y los bits contados son exactamente fs·b.",
-            "Objetivo 2, condición de datos cumplida. Hay 10 conversaciones de prueba con 2 hablantes no vistos y "
-            "la auditoría no encontró fugas entre particiones. Falta pasar esas conversaciones por las tres ramas.",
-            "Objetivo 3, pendiente. El código de WER, cpWER y DER pasa sus pruebas, pero sin modelos entrenados no "
-            "hay cifras.",
-            f"Objetivo 4, parcial. Para el filtrado clásico hay un caso desfavorable medido, el notch de 60 Hz, que "
-            f"mejora solo {k['notch']} dB porque deja los armónicos del zumbido, y uno favorable, el pasa-banda, "
-            f"que gana {k['rosa']} dB con ruido rosa. Faltan los casos del autoencoder y de la señal sin mejora.",
+            *self.conclusiones_voz(k),
         ], numerada=True)
+        h = self.hechos()
+        respuesta = ("La pregunta de investigación sigue abierta: responderla exige la WER y la DER de las tres "
+                     "ramas.")
+        if "e1" in h and None not in h["e1_total"].values():
+            t = h["e1_total"]
+            comparacion = "menor" if t["dae"] < t["classical"] else "mayor" if t["dae"] > t["classical"] else "igual"
+            respuesta = (f"Sobre la pregunta de investigación: en el perfil smoke, el autoencoder tuvo una WER total "
+                         f"{comparacion} que la del filtrado clásico en E1 ({pct(t['dae'])} frente a "
+                         f"{pct(t['classical'])}; sin mejora, {pct(t['raw'])})")
+            if "e0" in h and None not in (h["e0"]["dae"]["rtf"], h["e0"]["classical"]["rtf"]):
+                respuesta += (f", con un costo de cómputo de RTF {dec(h['e0']['dae']['rtf'], 2)} frente a "
+                              f"{dec(h['e0']['classical']['rtf'], 2)} en E0")
+            respuesta += (". Es una respuesta para este perfil pequeño, con 2 hablantes de prueba; el perfil final "
+                          "debe confirmarla.")
         self.p("Además, el cálculo de E5 muestra que un PCM de 256 kbit/s no cabe en un enlace ideal de 8 kHz y "
-               f"20 dB, cuya capacidad es {k['capacidad']} kbit/s. La pregunta de investigación sigue abierta: "
-               "responderla exige la WER y la DER de las tres ramas.")
+               f"20 dB, cuya capacidad es {k['capacidad']} kbit/s. " + respuesta)
         self.h("8.2 Recomendaciones y trabajo futuro", 2)
+        agr = self.t.get("modelos", {}).get("agrupamiento")
+        e1 = self.exp("E1")
         self.lista([
-            "Completar la corrida nocturna: compilar Kaldi, entrenar el ASR, el autoencoder y el modelo de "
-            "hablante, validar los modelos y correr E0, E1 y E3.",
+            *([] if self.exp("E0") else ["Completar las corridas: compilar Kaldi, entrenar el ASR, validar los "
+                                         "modelos y correr E0, E1 y E3."]),
+            *([f"Ampliar la rejilla del umbral τ por encima de {num(agr['umbral'], 2)}, donde quedó el mejor valor."]
+              if agr and agr["umbral"] >= max(x[0] for x in agr["rejilla"]) - 1e-9 else []),
+            *([f"Correr E1 y E3 con las 10 conversaciones, no solo {e1['grabaciones']}, y también con turnos de "
+               "referencia."] if e1 and e1["grabaciones"] < 10 else []),
             "Ajustar λ, pᵢₙₛ y el umbral τ con desarrollo y congelarlos antes de evaluar prueba.",
             "Usar MUSAN para el ruido ambiental y el perfil final con test-clean, que tiene 40 hablantes, para "
             "medir el conteo de hablantes en prueba.",
@@ -1614,10 +2121,30 @@ class Informe:
             ["¿Por qué ruido generado y no MUSAN?",
              "MUSAN pesa unos 11 GB. El ruido generado se declara como tal y la categoría impulsiva se reserva "
              "para prueba (sección 5.5)."],
-            ["¿Qué pasa si los modelos no terminan de entrenar?",
-             "El informe declara el alcance demostrado y deja las celdas sin cifra; no se inventan métricas "
-             "(sección 6.9)."],
+            *self.preguntas_voz(),
         ], [5.6, 10.3], etiqueta="tab:preguntas")
+
+    def preguntas_voz(self):
+        h = self.hechos()
+        if "e1" not in h or None in h["e1_total"].values():
+            return [["¿Qué pasa si los modelos no terminan de entrenar?",
+                     "El informe declara el alcance demostrado y deja las celdas sin cifra; no se inventan métricas "
+                     "(sección 6.10)."]]
+        t = h["e1_total"]
+        filas = [["¿Sirve el autoencoder?",
+                  f"En el total de E1 su WER fue de {pct(t['dae'])}, frente a {pct(t['raw'])} sin mejora y "
+                  f"{pct(t['classical'])} con filtro clásico (sección 6.10). Con 2 hablantes de prueba, falta "
+                  "confirmarlo en el perfil final."]]
+        asr = self.t.get("modelos", {}).get("asr", {}).get("defecto_dev")
+        if "e0" in h and h["e0"]["raw"]["wer"] is not None and h["e0"]["raw"]["wer"] > 0.3 and asr:
+            filas.append(["¿Por qué la WER es alta incluso con voz limpia?",
+                          f"El ASR se entrenó con unas 5 h de voz leída y un trigrama podado. Por enunciado, en "
+                          f"desarrollo, ya tenía {pct(asr['wer'])} de WER (sección 6.9); en las conversaciones se "
+                          "suman la detección de voz y la diarización."])
+        filas.append(["¿Qué pasa si una corrida no termina?",
+                      "Cada fila se guarda al terminar y scripts/rebuild_report.py arma un reporte marcado como "
+                      "parcial; no se inventan métricas (sección 7.2)."])
+        return filas
 
     def bibliografia(self):
         self.h("10. Bibliografía", salto=True)
@@ -1648,10 +2175,20 @@ class Informe:
                      "python -m speechlab.training.train_speaker --config configs/smoke.yaml --device auto",
                      "python -m scripts.tune_diarization --config configs/smoke.yaml",
                      "python -m scripts.validate_models --profile smoke",
+                     "python -m pytest -q -m integration",
                      "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml \\",
-                     "    --experiments E0 --limit 1"])
-        self.p("Los pasos de entrenamiento tardan varias horas en CPU. Para regenerar las figuras y este documento, "
-               "en Windows con Word, se indica la carpeta data/ del clon que preparó los datos y su commit:")
+                     "    --experiments E0 --limit 1",
+                     "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml --experiments E0 E5",
+                     "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml \\",
+                     "    --experiments E1 --limit 3 --turns predicted",
+                     "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml \\",
+                     "    --experiments E3 --limit 3 --turns predicted"])
+        self.p("Los pasos de entrenamiento y los experimentos tardan horas en CPU"
+               + ("; en esta versión E1 corrió en un carril y E0, E5 y E3 en otro, con un hilo cada uno"
+                  if self.exp("E1") and self.exp("E0") else "") + ". Si una corrida se detiene, "
+               "python -m scripts.rebuild_report results/<corrida> arma su reporte con las filas guardadas. Para "
+               "regenerar las figuras y este documento, en Windows con Word, se indica la carpeta data/ del clon que "
+               "preparó los datos y su commit; artifacts/, results/ y logs/ se leen del mismo clon:", izquierda=True)
         self.codigo(["python docs/informe/generar_figuras_preinforme.py `",
                      "    --datos <carpeta data/ del clon> --commit-datos <commit>",
                      "python docs/informe/generar_preinforme.py --sobrescribir",
@@ -1690,7 +2227,18 @@ class Informe:
             ["SNR de salida", "filters.apply_classical", "stft_y_snr.casos"],
             ["SQNR, bits, entropía", "pcm.quantize, pcm.serialize, information.entropy", "pcm"],
             ["Capacidad", "information.capacity", "capacidad"],
+            *([["Entrenamiento de los modelos", "artifacts/smoke/*/history.csv, calibration.json y la puntuación "
+                                                "de Kaldi en desarrollo", "modelos"]] if self.t.get("modelos") else []),
+            *([["E0, E1 y E3", "results/<corrida>/aggregate.csv, per_recording.csv y failures.json",
+                "experimentos"]] if self.t.get("experimentos") else []),
+            *([["Audio largo", "logs/tarde_largo_290s.log y su result.json", "audio_largo"]]
+              if self.t.get("audio_largo") else []),
         ], [4.2, 6.6, 5.1], etiqueta="tab:trazabilidad")
+        corridas = [f"{x}: {e['run']}" + (" (parcial)" if e.get("parcial") else "")
+                    for x, e in self.t.get("experimentos", {}).items()]
+        if corridas:
+            self.p("Corridas del benchmark usadas, en results/ del clon de WSL (fuera de Git): " + "; ".join(corridas)
+                   + ".", izquierda=True)
         generado = self.t["generado"]
         self.p("Salvo pruebas.json, las claves son de docs/informe/trazabilidad.json. Ambos archivos están en Git. "
                f"La corrida de figuras fue el {fecha_es(generado)} a las {generado[11:16]}, sobre el commit "
