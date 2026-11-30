@@ -209,7 +209,8 @@ ORIGINAL = {"train": (1427, 26), "dev": (1089, 26), "test": (92, 2), "ruido": (6
 PARTICIONES = [("train", "Entrenamiento (train)"), ("dev", "Desarrollo (dev)"), ("test", "Prueba (test)")]
 RUIDOS = {"white": "blanco", "pink": "rosa", "hum": "zumbido", "impulsive": "impulsivo"}
 RAMAS_ES = {"raw": "Sin mejora", "classical": "Clásica", "dae": "Autoencoder"}
-RUIDOS_E1 = {"white": "blanco", "hum": "zumbido", "environment": "impulsivo de prueba"}
+RAMA_TEXTO = {"raw": "la rama sin mejora", "classical": "la rama clásica", "dae": "la rama del autoencoder"}
+RUIDOS_E1 = {"white": "ruido blanco", "hum": "zumbido", "environment": "ruido impulsivo de prueba"}
 FECHA_ESTADO = "30 de noviembre de 2026"
 
 
@@ -494,16 +495,16 @@ class Informe:
                    final=f". La {self.nro('tab:temas')}, en la sección 4, resume esa relación.")
         hechos = [x for x in ("E0", "E1", "E3") if self.exp(x)]
         if hechos:
-            estado = ("los tres modelos ya están entrenados en el perfil smoke, y la sección 6 trae las primeras tasas "
+            estado = ("Los tres modelos ya están entrenados en el perfil smoke, y la sección 6 trae las primeras tasas "
                       f"de error de palabras (WER) y de diarización (DER) medidas con voz en {self.lista_es(hechos)}.")
         elif self.t.get("modelos"):
-            estado = ("los modelos ya están entrenados, pero todavía no hay tasas de error de palabras ni de "
+            estado = ("Los modelos ya están entrenados, pero todavía no hay tasas de error de palabras ni de "
                       "diarización medidas con voz.")
         else:
-            estado = "el entrenamiento de los modelos está pendiente, así que no hay tasas de error medidas con voz."
+            estado = "El entrenamiento de los modelos está pendiente, así que no hay tasas de error medidas con voz."
         self.p("Este preinforme sigue la estructura dada para el informe del proyecto final y describe el estado del "
                f"{FECHA_ESTADO}. El código y los datos de voz están listos y verificados ({num(total, 0)} "
-               "enunciados de LibriSpeech y 30 conversaciones de prueba, desarrollo y entrenamiento), y " + estado)
+               "enunciados de LibriSpeech y 30 conversaciones de prueba, desarrollo y entrenamiento). " + estado)
 
     def planteamiento(self):
         self.h("2. Planteamiento del problema")
@@ -1704,8 +1705,8 @@ class Informe:
                          dec(a[r]["rtf"], 2)] for r in RAMAS_ES],
                        [2.6, 1.7, 2.3, 1.9, 1.6, 1.9, 1.9, 1.5], etiqueta="tab:e0")
             orden = sorted(RAMAS_ES, key=lambda r: (a[r]["wer"] is None, a[r]["wer"]))
-            texto = (f"Con turnos predichos, la menor WER fue la de la rama {RAMAS_ES[orden[0]].lower()} "
-                     f"({pct(a[orden[0]]['wer'])}) y la mayor, la de la rama {RAMAS_ES[orden[-1]].lower()} "
+            texto = (f"Con turnos predichos, la menor WER fue la de {RAMA_TEXTO[orden[0]]} "
+                     f"({pct(a[orden[0]]['wer'])}) y la mayor, la de {RAMA_TEXTO[orden[-1]]} "
                      f"({pct(a[orden[-1]]['wer'])}).")
             if h["e0_ref"]:
                 texto += (" Con los turnos de referencia la WER sin mejora fue "
@@ -1765,8 +1766,8 @@ class Informe:
                 g = h["e1_gana"].get(ruido, {})
                 n_snr = len({s for (r, s) in tabla if r == ruido})
                 if g:
-                    partes.append(f"con ruido {nombre}, " + ", ".join(
-                        f"la rama {RAMAS_ES[r].lower()} en {k}" for r, k in sorted(g.items(), key=lambda x: -x[1]))
+                    partes.append(f"con {nombre}, " + self.lista_es(
+                        [f"{RAMA_TEXTO[r]} en {k}" for r, k in sorted(g.items(), key=lambda x: -x[1])])
                         + f" de {n_snr}")
             if partes:
                 self.p("Rama con menor WER por nivel de SNR, sin contar empates: " + "; ".join(partes) + ".")
@@ -1813,9 +1814,9 @@ class Informe:
         if a["estado"] == "completed" and ramas:
             lenta = max(ramas, key=lambda r: ramas[r]["segundos"] or 0)
             self.p(f"Terminó en las tres ramas, en {num(a['segundos_totales'], 0)} s en total. El factor de tiempo "
-                   "real fue " + ", ".join(f"{dec(ramas[r]['rtf'], 2)} en la rama {RAMAS_ES[r].lower()}"
-                                           for r in RAMAS_ES if r in ramas) + ". La rama más lenta, "
-                   f"{RAMAS_ES[lenta].lower()}, tardó {num(ramas[lenta]['segundos'], 0)} s contando todos sus pasos.")
+                   "real fue " + self.lista_es([f"{dec(ramas[r]['rtf'], 2)} en {RAMA_TEXTO[r]}"
+                                                for r in RAMAS_ES if r in ramas]) + ". La más lenta, "
+                   f"{RAMA_TEXTO[lenta]}, tardó {num(ramas[lenta]['segundos'], 0)} s contando todos sus pasos.")
         else:
             errores = ", ".join(f"{RAMAS_ES.get(r, r).lower()}: {b['error']}" for r, b in ramas.items() if b["error"])
             self.p(f"No terminó completo: estado {a['estado']}" + (f" ({errores})" if errores else "") + ".")
@@ -1868,7 +1869,7 @@ class Informe:
                 return f"En los {total} casos de E1, ninguna rama subió a la vez la SNR de salida y la WER"
             r, ruido, s, snr0, snr1, w0, w1, _ = ej
             return (f"En {casos} de {total} casos de E1 una rama subió la SNR de salida y también la WER. Ejemplo: "
-                    f"rama {RAMAS_ES[r].lower()}, ruido {RUIDOS_E1[ruido]} a {num(s, 0)} dB: SNR de {num(snr0, 1)} a "
+                    f"{RAMA_TEXTO[r]} con {RUIDOS_E1[ruido]} a {num(s, 0)} dB: SNR de {num(snr0, 1)} a "
                     f"{num(snr1, 1)} dB y WER de {pct(w0)} a {pct(w1)}")
         if cual == "H4":
             base = "Tasa verificada: los bits contados son fs·b"
@@ -1880,11 +1881,11 @@ class Informe:
         g = h.get("dae_ganancia_snr")
         if not g:
             return "Datos listos: hablantes y ruido de prueba no vistos al entrenar"
-        vistos = [f"{num(g[x], 1)} dB con ruido {RUIDOS_E1[x]}" for x in ("white", "hum") if x in g]
+        vistos = [f"{num(g[x], 1)} dB con {RUIDOS_E1[x]}" for x in ("white", "hum") if x in g]
         texto = ("En promedio sobre las SNR de E1, el autoencoder cambió la SNR de salida en " + self.lista_es(vistos)
                  + ", categorías vistas al entrenar")
         if "environment" in g:
-            texto += f", y en {num(g['environment'], 1)} dB con el impulsivo, no visto"
+            texto += f", y en {num(g['environment'], 1)} dB con el ruido impulsivo, no visto"
         return texto + ". E2 está pendiente"
 
     def analisis(self):
@@ -1913,10 +1914,20 @@ class Informe:
             texto = "En el perfil smoke, " + "; ".join(partes) + "."
             if "e1" in h and None not in h["e1_total"].values():
                 t = h["e1_total"]
-                for r in ("dae", "classical"):
-                    verbo = "redujo" if t[r] < t["raw"] else "no redujo"
-                    texto += (f" En el total de E1, la rama {RAMAS_ES[r].lower()} {verbo} la WER frente a la señal "
-                              "sin mejora.")
+                bajan = [r for r in ("dae", "classical") if t[r] < t["raw"]]
+                no_bajan = [r for r in ("dae", "classical") if r not in bajan]
+                frases = []
+                if bajan:
+                    verbo = "redujo" if len(bajan) == 1 else "redujeron"
+                    frases.append(f"{self.lista_es([RAMA_TEXTO[r] for r in bajan])} {verbo} la WER frente a la "
+                                  "señal sin mejora")
+                if no_bajan:
+                    verbo = "no la redujo" if len(no_bajan) == 1 else "no la redujeron"
+                    if not bajan:
+                        verbo = verbo.replace("la redujo", "redujo la WER").replace("la redujeron", "redujeron la WER")
+                        verbo += " frente a la señal sin mejora"
+                    frases.append(f"{self.lista_es([RAMA_TEXTO[r] for r in no_bajan])} {verbo}")
+                texto += " En el total de E1, " + " y ".join(frases) + "."
             texto += (" Con pocas conversaciones por condición y los mismos 2 hablantes de prueba, las diferencias "
                       "de pocos puntos pueden deberse al azar.")
             self.p(texto)
@@ -2036,9 +2047,9 @@ class Informe:
         if len(casos) == len(RAMAS_ES):
             partes = []
             for r, (mejor, peor) in casos.items():
-                partes.append(f"rama {RAMAS_ES[r].lower()}, mejor caso con ruido {RUIDOS_E1[mejor[1]]} a "
+                partes.append(f"{RAMA_TEXTO[r]}, mejor caso con {RUIDOS_E1[mejor[1]]} a "
                               f"{num(mejor[2], 0)} dB (WER de {pct(mejor[3])} frente a {pct(mejor[4])} de las otras dos) "
-                              f"y peor caso con ruido {RUIDOS_E1[peor[1]]} a {num(peor[2], 0)} dB ({pct(peor[3])} frente a "
+                              f"y peor caso con {RUIDOS_E1[peor[1]]} a {num(peor[2], 0)} dB ({pct(peor[3])} frente a "
                               f"{pct(peor[4])})")
             o4 = "Objetivo 4, cumplido en E1: " + "; ".join(partes) + ". " + sintetico
         else:
