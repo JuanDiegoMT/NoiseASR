@@ -69,8 +69,11 @@ if [[ ${1:-} == --configure-only ]]; then
   exit 0
 fi
 make depend -j "$jobs"
-# Only the traditional GMM-HMM dependency closure is needed for this project.
-make -j "$jobs" base matrix util feat tree gmm hmm transform fstext lat decoder bin featbin gmmbin fstbin latbin
+# Only the traditional GMM-HMM dependency closure is needed for this project. lmbin holds
+# arpa2fst, which scripts/train_asr.sh uses to turn the ARPA trigram into G.fst.
+make -j "$jobs" base matrix util feat tree gmm hmm transform fstext lat decoder bin featbin gmmbin fstbin latbin lmbin
 test -x gmmbin/gmm-latgen-faster
 test -x featbin/compute-mfcc-feats
+test -x latbin/lattice-best-path
+test -x lmbin/arpa2fst
 echo "Kaldi compilation verified at $pin"

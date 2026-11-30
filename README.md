@@ -24,10 +24,10 @@ resultados de reconocimiento medidos.** Estado al 29 de noviembre de 2026:
 | Parte | Estado |
 |---|---|
 | Código de audio, canal, PCM, información y filtros | 48 pruebas unitarias pasan en WSL (Python 3.11.18) |
-| Autoencoder, modelo de hablante y VAD | Escritos; pasan pruebas de gradiente y de Adam; sin entrenar |
+| Autoencoder y modelo de hablante | Entrenados en smoke el 30 de noviembre (solo diagnósticos de desarrollo) |
 | Datos smoke | Listos: 2608 enunciados de Mini LibriSpeech, 30 conversaciones y ruido generado |
-| Kaldi | Compilación iniciada y detenida para liberar memoria; pendiente |
-| Modelos en `artifacts/` | Ninguno |
+| Kaldi | La compilación falló con LAPACK 3.12; arreglo probado en `src/matrix` ([decisión 15](docs/DECISIONS.md)) |
+| Modelos en `artifacts/` | `dae` y `speaker` en el clon de WSL (fuera de Git); falta `asr` |
 | WER, DER y conteo de hablantes | Sin medir |
 | Paquete `speechlab/data/` | Reescrito el 29 de noviembre ([decisión 14](docs/DECISIONS.md)) |
 
