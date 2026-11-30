@@ -32,11 +32,16 @@ for part in steps utils; do
   [[ -e "$work/$part" ]] || ln -s "$kaldi/egs/wsj/s5/$part" "$work/$part"
 done
 mkdir -p "$work/conf" "$work/data/local/lm" "$work/exp"
+# Same as the upstream egs/mini_librispeech/s5/path.sh. OpenFst's own tools (fstcompile,
+# fstarcsort, ...) live in tools/openfst/bin, which common_path.sh does not add, and
+# utils/prepare_lang.sh needs them.
 cat > "$work/path.sh" <<EOF
 export KALDI_ROOT="$kaldi"
-export PATH="$work/utils:$project/.venv/bin:\$PATH"
-. "$kaldi/tools/config/common_path.sh"
+[ -f "\$KALDI_ROOT/tools/env.sh" ] && . "\$KALDI_ROOT/tools/env.sh"
+export PATH="$work/utils:\$KALDI_ROOT/tools/openfst/bin:$work:$(dirname "$python_bin"):\$PATH"
+. "\$KALDI_ROOT/tools/config/common_path.sh"
 export LC_ALL=C
+export PYTHONUNBUFFERED=1
 EOF
 printf 'export train_cmd=run.pl\nexport decode_cmd=run.pl\n' > "$work/cmd.sh"
 cat > "$work/conf/mfcc.conf" <<EOF
