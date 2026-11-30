@@ -8,6 +8,18 @@ from speechlab.audio.io import AudioRecord, run_command, save_audio
 from speechlab.errors import SpeechLabError
 
 REQUIRED_BUNDLE = ["final.mdl", "tree", "HCLG.fst", "words.txt", "mfcc.conf", "metadata.json"]
+COMMAND_TIMEOUT_S = 180
+DECODE_TIMEOUT_PER_AUDIO_S = 4
+
+
+def decode_timeout(audio_seconds):
+    """Time limit for one gmm-latgen-faster call over all turns of a recording.
+
+    The call loads HCLG.fst and then decodes every turn, so its time grows with the audio.
+    The fixed 180 s limit could cut off long or noisy inputs inside the 1-300 s range;
+    4 s per second of audio leaves room for a slow real-time factor on CPU.
+    """
+    return COMMAND_TIMEOUT_S + DECODE_TIMEOUT_PER_AUDIO_S * max(0.0, float(audio_seconds))
 
 
 class KaldiASR:
@@ -21,8 +33,8 @@ class KaldiASR:
         paths = [self.root / "src" / part for part in ["bin", "featbin", "gmmbin", "latbin", "fstbin"]]
         self.env["PATH"] = os.pathsep.join(map(str, paths)) + os.pathsep + self.env.get("PATH", "")
 
-    def _run(self, args, cwd):
-        return run_command(list(map(str, args)), timeout=180, cwd=cwd, env=self.env)
+    def _run(self, args, cwd, timeout=COMMAND_TIMEOUT_S):
+        return run_command(list(map(str, args)), timeout=timeout, cwd=cwd, env=self.env)
 
     def transcribe(self, audio, turns, config=None):
         config = config or self.metadata.get("decode", {})
@@ -92,6 +104,7 @@ class KaldiASR:
                 work,
             )
             self._run(["add-deltas", "--delta-order=2", "ark:normalized.ark", "ark:deltas.ark"], work)
+            speech_s = sum(s["end_s"] - s["start_s"] for s in segments)
             self._run(
                 [
                     "gmm-latgen-faster",
@@ -106,6 +119,7 @@ class KaldiASR:
                     "ark:lattice.ark",
                 ],
                 work,
+                timeout=decode_timeout(speech_s),
             )
             self._run(
                 [

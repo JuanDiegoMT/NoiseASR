@@ -22,6 +22,17 @@ from speechlab.evaluation.reports import make_report
 from speechlab.inference.diarization import SpeakerTurn
 
 
+def append_jsonl(path, records):
+    """Append records and flush them, so a run stopped midway keeps every finished row.
+
+    scripts/rebuild_report.py turns rows.jsonl and failures.jsonl back into the report files.
+    """
+    with Path(path).open("a", encoding="utf-8") as handle:
+        for record in records:
+            handle.write(json.dumps(record, default=lambda v: v.item() if hasattr(v, "item") else str(v)))
+            handle.write("\n")
+
+
 def conditions(experiment):
     if experiment in ["E0", "E6"]:
         return [("clean", {})]
@@ -81,6 +92,13 @@ def main():
     atomic_json(output / "dataset_hashes.json", {p.name: sha256(p) for p in base.glob("*.jsonl")})
     experiments = a.experiments or config.benchmark.experiments
     rows, failures = [], []
+    saved = {"rows": 0, "failures": 0}
+
+    def checkpoint():
+        append_jsonl(output / "rows.jsonl", rows[saved["rows"] :])
+        append_jsonl(output / "failures.jsonl", failures[saved["failures"] :])
+        saved.update(rows=len(rows), failures=len(failures))
+
     # Columns stay explicit and null for unavailable measurements.
     columns = [
         "wer_S",
@@ -243,8 +261,10 @@ def main():
                                     "error": f"{type(exc).__name__}: {exc}",
                                 }
                             )
+                    checkpoint()
                     print(f"Executed {experiment}/{condition}/{rid}", flush=True)
     finally:
+        checkpoint()
         make_report(output, rows, failures, config)
         print(f"Actual artifacts: {output}", flush=True)
     if failures:
