@@ -623,6 +623,20 @@ def experimentos(traza, clon):
                         "grabaciones": len({f["recording_id"] for f in filas}),
                         "completas": sum(f.get("status") == "completed" for f in filas),
                         "fallas": len(fallas), "codigos_falla": codigos, "agregado": agregado}
+        if exp in ("E1", "E3"):
+            # Partes de la DER y conteo de hablantes por condición y rama (turnos predichos).
+            partes = {}
+            for f in filas:
+                if f.get("status") != "completed" or verdad(f["oracle_turns"]):
+                    continue
+                p = partes.setdefault(f"{f['condition']}|{f['branch']}", dict.fromkeys(
+                    ("omitida", "falsa_alarma", "confusion", "voz_s", "audio_s", "hablantes_pred", "hablantes_ref"),
+                    0.0))
+                for clave, campo in (("omitida", "der_miss"), ("falsa_alarma", "der_fa"), ("confusion", "der_conf"),
+                                     ("voz_s", "der_ref_seconds"), ("audio_s", "duration"),
+                                     ("hablantes_pred", "pred_speaker_count"), ("hablantes_ref", "ref_speaker_count")):
+                    p[clave] += numero(f.get(campo)) or 0.0
+            resumen[exp]["der_partes"] = {k: {c: round(v, 3) for c, v in p.items()} for k, p in partes.items()}
         if exp == "E0":
             # cpWER no está en aggregate.csv: promedio por grabación desde per_recording.csv.
             cp = {}

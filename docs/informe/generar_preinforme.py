@@ -1771,6 +1771,7 @@ class Informe:
                         + f" de {n_snr}")
             if partes:
                 self.p("Rama con menor WER por nivel de SNR, sin contar empates: " + "; ".join(partes) + ".")
+            self.der_e1(tabla, bajo)
         e3 = h.get("e3")
         if e3:
             self.p(f"La {self.nro('tab:e3')} da E3: la señal se lleva a fs y b antes de volver a 16 kHz, sin ruido "
@@ -1800,6 +1801,29 @@ class Informe:
                 texto += "; la corrida se detuvo antes de terminar y estas cifras usan las filas guardadas"
             fallas.append(texto)
         self.p("Estado de las corridas (Anexo C): " + "; ".join(fallas) + ".")
+
+    def der_e1(self, tabla, bajo):
+        """Por qué la DER de E1 cambia poco con la SNR: cobertura de voz, falsa alarma y confusión."""
+        partes = (self.exp("E1") or {}).get("der_partes") or {}
+        base = tabla.get(("white", bajo), {}).get("raw")
+        p = partes.get(f"{base['condicion']}|raw") if base else None
+        if not p or not p["voz_s"] or not p["audio_s"]:
+            return
+        texto = (f"La DER cambia poco con la SNR. En las {self.exp('E1')['grabaciones']} conversaciones de E1 la voz de "
+                 f"referencia cubre {num(p['voz_s'], 0)} de {num(p['audio_s'], 0)} s ({pct(p['voz_s'] / p['audio_s'], 0)}), "
+                 "así que marcar casi todo como voz suma poca falsa alarma: "
+                 f"{pct(p['falsa_alarma'] / p['voz_s'])} con ruido blanco a {num(bajo, 0)} dB sin mejora. Ahí la DER la "
+                 f"domina la confusión de hablantes ({pct(p['confusion'] / p['voz_s'])}): el sistema predijo "
+                 f"{num(p['hablantes_pred'], 0)} hablantes en total frente a {num(p['hablantes_ref'], 0)} de la referencia.")
+        pico = max(((k, v) for k, v in partes.items() if v["voz_s"]),
+                   key=lambda kv: (kv[1]["omitida"] + kv[1]["falsa_alarma"] + kv[1]["confusion"]) / kv[1]["voz_s"])
+        condicion, rama = pico[0].split("|")
+        ruido, snr = condicion.rsplit("_", 1)
+        v = pico[1]
+        texto += (f" El mayor valor de DER fue {pct((v['omitida'] + v['falsa_alarma'] + v['confusion']) / v['voz_s'])}, "
+                  f"de {RAMA_TEXTO[rama]} con {RUIDOS_E1.get(ruido, ruido)} a {snr.removesuffix('dB')} dB, donde predijo "
+                  f"{num(v['hablantes_pred'], 0)} hablantes frente a {num(v['hablantes_ref'], 0)}.")
+        self.p(texto)
 
     def largo(self):
         a = self.t.get("audio_largo")
