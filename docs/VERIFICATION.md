@@ -44,3 +44,10 @@ Fresh clone at `4c861fc`, branch `docs/readme-preinforme`, Windows 11 host with 
 * Read-only search for an original copy found nothing: `C:\Users\Asus ROG\Downloads` (depth 4) and WSL `Ubuntu-24.04` under `~`, `/opt`, `/srv` (depth 7) contain no `speechlab/data` directory or `manifests.py`. `~/.cache/speechlab-runtime` does not exist in that WSL. DECISIONS.md describes the original environment as Ubuntu 26.04, so the copy is likely on the machine where the code was written.
 * `scripts.health` and the unit tests were NOT run here: the Windows Python 3.14 has no PyTorch, this WSL has no project environment, and memory was critically low. The 40-pass record above remains from the original environment.
 * Synthetic DSP controls for the pre-report ran with Windows Python 3.14.3, NumPy 2.5.4, SciPy 1.18.1 (`docs/informe/generar_figuras_preinforme.py`). They call `speechlab.audio` noise, filter, PCM and information functions on generated signals; the realized-SNR error was at most 5.3e-7 dB over 20 target/noise pairs. Values are in `docs/informe/trazabilidad.json`. These are not ASR or diarization results.
+
+## F1 and F2 check — 29 November 2026, evening
+
+* `speechlab/data` rewritten from its consumers' contracts (DECISIONS.md, decision 14); the `.gitignore` rule is now `/data/`. `git check-ignore -v speechlab/data/manifests.py` prints nothing and `git check-ignore -v data/raw/x` prints `.gitignore:7:/data/`.
+* WSL Ubuntu 24.04 clone `~/NoiseASR` at `76beb6d`, Python 3.11.18, torch 2.15.0+cpu: `python -m scripts.health` exits 0 and reports every model bundle and the Kaldi binaries as missing; `python -m pytest -q -m 'not integration'` gives **48 passed, 1 deselected in 23.72 s** (the 40 earlier tests plus 8 new ones in `tests/unit/test_data.py`); `ruff check app speechlab scripts experiments tests` passes.
+* The Kaldi build was started at the pinned commit `e02e35f0254bb033fab73d1df99fc34123e31d56` (OpenFst 1.8.4 compiling) and stopped on purpose after about 25 minutes to free host memory; `bash scripts/setup_kaldi.sh` resumes it.
+* No model has been trained and no WER, DER or speaker-count result exists.
