@@ -1,19 +1,23 @@
-"""Controles DSP sintéticos y figuras del preinforme de NoiseASR.
+"""Controles DSP sintéticos, resumen de los datos smoke y figuras del preinforme de NoiseASR.
 
 Usa las funciones del repositorio (speechlab.audio.noise, pcm, filters e
-information) sobre señales generadas. No usa voz, corpus ni modelos: ninguna
-cifra de este script es un resultado de reconocimiento o diarización.
+information) sobre señales generadas. Con --datos lee además los manifiestos
+reales del perfil smoke (LibriSpeech y conversaciones) y dibuja una conversación
+de prueba. No usa modelos: ninguna cifra de este script es un resultado de
+reconocimiento o diarización.
 
 Salidas:
   results/preinforme/figuras/*.png|svg   (ignorado por Git)
   docs/informe/trazabilidad.json         (cifras, funciones y entorno)
 
 Uso, desde la raíz del repositorio:
-  python docs/informe/generar_figuras_preinforme.py
+  python docs/informe/generar_figuras_preinforme.py --datos <carpeta data/ del clon> --commit-datos <commit>
 """
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -23,6 +27,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 import scipy
+import soundfile as sf
 from scipy import signal
 
 matplotlib.use("Agg")
@@ -236,11 +241,12 @@ def stft_triplete(traza):
     fig.colorbar(im, ax=ejes, location="right", shrink=0.9, label="Magnitud [dB]")
     guardar(fig, "fig_04_stft_limpia_ruido_filtro")
 
-    pruebas = []
+    pruebas, ganancias = [], []
     for kind in ("white", "pink", "hum", "impulsive"):
         for obj in (-5, 0, 5, 10, 20):
             m = mix_noise(AudioRecord(s, FS), generate_noise(kind, len(s), FS, seed=3), obj, seed=3)
             pruebas.append(abs(m.realized_snr_db - obj))
+            ganancias.append(m.gain)
     traza["stft_y_snr"] = {
         "funciones": ["speechlab.audio.noise.mix_noise", "speechlab.audio.filters.apply_classical",
                       "scipy.signal.stft (Hann 512, salto 128; mismos parámetros que stft.py)"],
@@ -248,6 +254,8 @@ def stft_triplete(traza):
         "casos": casos,
         "error_max_snr_realizada_dB": float(max(pruebas)),
         "pares_snr_probados": len(pruebas),
+        "ganancia_comun_min": round(float(min(ganancias)), 6),
+        "pares_con_ganancia_menor_que_1": sum(g < 1 for g in ganancias),
     }
 
 
@@ -315,7 +323,8 @@ def capacidad_fig(traza):
         ax.axhline(R / 1000, color=GRIS, ls="--", lw=1)
         ax.text(-9.5, R / 1000 * 1.08, txt, fontsize=9.5, color="#404040")
     c_ej = capacity(8000, 20)
-    ax.plot([20], [c_ej / 1000], "o", color=ROJO, label=f"B = 8 kHz, 20 dB: {c_ej / 1000:.1f} kbit/s")
+    ax.plot([20], [c_ej / 1000], "o", color=ROJO,
+            label=f"B = 8 kHz, 20 dB: {c_ej / 1000:.1f} kbit/s".replace(".", ","))
     ax.set_ylim(top=900)
     ax.set_xlabel("SNR del enlace [dB]")
     ax.set_ylabel("Capacidad [kbit/s]")
@@ -335,7 +344,104 @@ def capacidad_fig(traza):
                           "diferencia_bps": abs(c_ej - float(directa)), "casos": casos}
 
 
+# ------------------------------------------------------- datos reales y figura 7
+NOMBRES_RUIDO = {"white": "blanco", "pink": "rosa", "hum": "zumbido", "impulsive": "impulsivo"}
+
+
+def leer_jsonl(path):
+    return [json.loads(linea) for linea in Path(path).read_text(encoding="utf-8").splitlines() if linea.strip()]
+
+
+def mapear(ruta, datos):
+    """Ruta Linux guardada en un manifiesto -> la misma ruta bajo la carpeta de datos accesible aquí."""
+    ruta = str(ruta)
+    return Path(datos) / ruta.split("/data/", 1)[1] if "/data/" in ruta else Path(ruta)
+
+
+def datos_reales(traza, datos, commit_datos):
+    """Resume los manifiestos smoke reales (LibriSpeech) y dibuja una conversación de prueba."""
+    base = Path(datos) / "manifests" / "smoke"
+    resumen = {"origen": str(datos), "commit": commit_datos,
+               "audit": json.loads((base / "audit.json").read_text(encoding="utf-8")),
+               "particiones": {}, "conversaciones": {}, "ruido": {}}
+    for split in ("train", "dev", "test"):
+        filas = leer_jsonl(base / f"{split}.jsonl")
+        duraciones = [f["duration_s"] for f in filas]
+        resumen["particiones"][split] = {
+            "enunciados": len(filas), "hablantes": len({f["speaker_id"] for f in filas}),
+            "horas": round(sum(duraciones) / 3600, 3), "media_s": round(float(np.mean(duraciones)), 2)}
+        conv = leer_jsonl(base / f"conversations_{split}.jsonl")
+        largos = [c["duration_s"] for c in conv]
+        turnos = [len(c["segments"]) for c in conv]
+        snrs = [c["snr_db"] for c in conv]
+        resumen["conversaciones"][split] = {
+            "n": len(conv), "hablantes": sorted(c["speaker_count"] for c in conv),
+            "turnos": [min(turnos), max(turnos)],
+            "duracion_s": [round(min(largos), 1), round(max(largos), 1)],
+            "duracion_media_s": round(float(np.mean(largos)), 1),
+            "snr_db": [round(min(snrs), 1), round(max(snrs), 1)],
+            "error_max_snr_db": float(max(abs(c["realized_snr_db"] - c["snr_db"]) for c in conv)),
+            "ruido": sorted({c["noise_category"] for c in conv})}
+        ruido = leer_jsonl(base / f"noise_{split}.jsonl")
+        resumen["ruido"][split] = {"archivos": len(ruido), "categorias": sorted({r["category"] for r in ruido})}
+    descargas = json.loads((Path(datos) / "download_manifest.json").read_text(encoding="utf-8"))
+    resumen["descargas"] = {nombre: {"bytes": d.get("bytes"), "estado": d.get("status"),
+                                     "md5_publicador": d.get("publisher_checksum_verified")}
+                            for nombre, d in descargas.items()}
+
+    # Conversación de prueba con dos hablantes y más turnos (desempate por identificador).
+    prueba = leer_jsonl(base / "conversations_test.jsonl")
+    elegida = max((c for c in prueba if c["speaker_count"] == 2),
+                  key=lambda c: (len(c["segments"]), c["recording_id"]))
+    limpio, fs = sf.read(str(mapear(elegida["clean_path"], datos)), dtype="float32")
+    ruidoso, _ = sf.read(str(mapear(elegida["noisy_path"], datos)), dtype="float32")
+    orden = list(dict.fromkeys(s["speaker_id"] for s in elegida["segments"]))
+    colores = [AZUL, VERDE, NARANJA, ROJO, "#7a4fbf", GRIS]
+    ruido_es = NOMBRES_RUIDO.get(elegida["noise_category"], elegida["noise_category"])
+    fig, ejes = plt.subplots(4, 1, figsize=(6.6, 8.4), sharex=True, layout="constrained",
+                             gridspec_kw={"height_ratios": [0.55, 1, 1, 1.5]})
+    for s in elegida["segments"]:
+        k = orden.index(s["speaker_id"])
+        ejes[0].barh(k, s["end_s"] - s["start_s"], left=s["start_s"], height=0.6, color=colores[k])
+    ejes[0].set_yticks(range(len(orden)), [f"Hablante {k + 1}" for k in range(len(orden))])
+    ejes[0].invert_yaxis()
+    ejes[0].set_title("Turnos de referencia", fontsize=11)
+    tope = 1.05 * float(max(np.max(np.abs(limpio)), np.max(np.abs(ruidoso))))
+    paso = fs // 100  # envolvente mínima y máxima cada 10 ms
+    for ax, x, titulo in ((ejes[1], limpio, "Señal limpia"),
+                          (ejes[2], ruidoso, f"Con ruido {ruido_es} a {elegida['snr_db']:.1f} dB".replace(".", ","))):
+        bloques = x[: len(x) // paso * paso].reshape(-1, paso)
+        t = (np.arange(len(bloques)) + 0.5) * paso / fs
+        for s in elegida["segments"]:
+            ax.axvspan(s["start_s"], s["end_s"], color=colores[orden.index(s["speaker_id"])], alpha=0.15, lw=0)
+        ax.fill_between(t, bloques.min(1), bloques.max(1), color="#404040", lw=0)
+        ax.set_ylim(-tope, tope)
+        ax.set_ylabel("Amplitud")
+        ax.set_title(titulo, fontsize=11)
+    f, t, z = signal.stft(ruidoso, fs, window="hann", nperseg=N_FFT, noverlap=N_FFT - HOP)
+    db = 20 * np.log10(np.abs(z) + 1e-8)
+    imagen = ejes[3].pcolormesh(t, f / 1000, db, vmin=db.max() - 80, vmax=db.max(), cmap="magma",
+                                shading="auto", rasterized=True)
+    ejes[3].set_ylabel("Frecuencia [kHz]")
+    ejes[3].set_xlabel("Tiempo [s]")
+    ejes[3].set_title("STFT de la señal con ruido (Hann 512, salto 128)", fontsize=11)
+    fig.colorbar(imagen, ax=ejes, location="bottom", shrink=0.6, label="Magnitud [dB]")
+    guardar(fig, "fig_07_conversacion_prueba")
+    resumen["conversacion_figura"] = {
+        "recording_id": elegida["recording_id"], "hablantes": elegida["speaker_count"],
+        "turnos": len(elegida["segments"]), "duracion_s": round(elegida["duration_s"], 2),
+        "snr_db": round(elegida["snr_db"], 3), "snr_realizada_db": round(elegida["realized_snr_db"], 6),
+        "ruido": elegida["noise_category"], "noise_id": elegida["noise_id"], "ganancia": elegida["gain"],
+        "fuentes": [s["source_utt_id"] for s in elegida["segments"]]}
+    traza["datos_smoke"] = resumen
+
+
 def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--datos", default=os.environ.get("NOISEASR_DATOS"),
+                     help="Carpeta data/ del clon que preparó el perfil smoke (p. ej. \\\\wsl.localhost\\...)")
+    cli.add_argument("--commit-datos", default=None, help="Commit con el que se prepararon esos datos")
+    args = cli.parse_args()
     traza = {"generado": datetime.now().isoformat(timespec="seconds")}
     commit = subprocess.run(["git", "-C", str(RAIZ), "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True).stdout.strip()
@@ -349,6 +455,10 @@ def main():
     stft_triplete(traza)
     pcm(traza)
     capacidad_fig(traza)
+    if args.datos:
+        datos_reales(traza, args.datos, args.commit_datos)
+    else:
+        print("Sin --datos: no se resume ni dibuja la voz real del perfil smoke")
     s = senal_armonica()
     traza["senal_armonica_estadisticas"] = {k: round(v, 6) for k, v in signal_statistics(s).items()}
     TRAZA.parent.mkdir(parents=True, exist_ok=True)
