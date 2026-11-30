@@ -38,7 +38,7 @@ The next native dependency installation was NOT executed: automatic approval rev
 
 ## Documentation check — 28 November 2026
 
-Fresh clone at `4c861fc`, branch `docs/readme-preinforme`, Windows 11 host with about 1 GB free memory.
+Fresh clone at `4c861fc`, branch `docs/readme-preinforme`, Windows 10 Home host (build 19045; this line first said Windows 11, corrected 29 November) with about 1 GB free memory.
 
 * `speechlab/data/` is absent from Git. `git check-ignore -v speechlab/data/x.py` reports `.gitignore:7:data/`: the unanchored rule meant for the corpus folder also hides this source package. Eighteen tracked Python files import `speechlab.data` (API, pipeline, benchmark, training, scripts, one unit test and the integration test; `git grep -l "speechlab\.data" -- "*.py"`). `python -c "import speechlab.data"` fails with `ModuleNotFoundError`.
 * Read-only search for an original copy found nothing: `C:\Users\Asus ROG\Downloads` (depth 4) and WSL `Ubuntu-24.04` under `~`, `/opt`, `/srv` (depth 7) contain no `speechlab/data` directory or `manifests.py`. `~/.cache/speechlab-runtime` does not exist in that WSL. DECISIONS.md describes the original environment as Ubuntu 26.04, so the copy is likely on the machine where the code was written.
@@ -51,3 +51,13 @@ Fresh clone at `4c861fc`, branch `docs/readme-preinforme`, Windows 11 host with 
 * WSL Ubuntu 24.04 clone `~/NoiseASR` at `76beb6d`, Python 3.11.18, torch 2.15.0+cpu: `python -m scripts.health` exits 0 and reports every model bundle and the Kaldi binaries as missing; `python -m pytest -q -m 'not integration'` gives **48 passed, 1 deselected in 23.72 s** (the 40 earlier tests plus 8 new ones in `tests/unit/test_data.py`); `ruff check app speechlab scripts experiments tests` passes.
 * The Kaldi build was started at the pinned commit `e02e35f0254bb033fab73d1df99fc34123e31d56` (OpenFst 1.8.4 compiling) and stopped on purpose after about 25 minutes to free host memory; `bash scripts/setup_kaldi.sh` resumes it.
 * No model has been trained and no WER, DER or speaker-count result exists.
+
+## F4 smoke data and pre-report — 29 November 2026, night
+
+* Smoke data prepared in the WSL clone `~/NoiseASR` at `76beb6d` with `python -m scripts.download_data --profile smoke --datasets librispeech lm`, `python -m scripts.prepare_data --profile smoke --noise-source generated` and `python -m scripts.generate_conversations --profile smoke`. Logs are in `~/NoiseASR/logs/` (not in Git).
+* `train-clean-5.tar.gz` (332 954 390 B) and `dev-clean-2.tar.gz` (126 046 265 B) were fetched with curl from www.openslr.org (about 1.15 MB/s; the other mirrors gave 0.07 and 0.5 MB/s) and then passed the publisher MD5 in `scripts.download_data`. The vocabulary, lexicon and `3-gram.pruned.3e-7.arpa.gz` have no publisher checksum; their local SHA-256 is in `data/download_manifest.json`.
+* `data/manifests/smoke/audit.json`: train 1427 utterances / 26 speakers / 4.989 h, dev 1089 / 26 / 2.036 h, test 92 / 2 / 0.321 h; noise 6 / 6 / 2 generated files (train and dev hum, pink, white; test impulsive). The cross-split audit over `sha256`, `utt_id`, `speaker_id` and `recording_id` (noise: `sha256`, `noise_id`) passed, with 0 duplicate audio in every split. These counts equal the 25 November record above, although `speechlab/data` was rewritten.
+* Ten conversations per split. Test: 1–2 speakers, 3–5 turns, 41.5–59.8 s, SNR 6.5–16.5 dB, impulsive noise. Dev: 1–6 speakers, 3–11 turns, 31.0–65.8 s. Train: 1–6 speakers, 3–6 turns, 44.7–78.2 s. Largest realized-SNR error over the 30 conversations: 4.9e-7 dB. `syn_test_0009` needed a common gain of 0.689 and still met its SNR.
+* `docs/informe/generar_figuras_preinforme.py --datos <WSL data/> --commit-datos 76beb6d` ran on Windows Python 3.14.3 at commit `f947b16` and wrote `datos_smoke` to `docs/informe/trazabilidad.json`. The script now records the common gain of the 20 synthetic SNR pairs: it was below 1 in 9 pairs (minimum 0.091). The 28 November pre-report said the gain was 1 in all cases; that sentence was wrong and is corrected in the 29 November version. The realized-SNR error stays at 5.3e-7 dB.
+* The test run above is stored in `docs/informe/pruebas.json` for the pre-report. The Word pre-report was rebuilt with the instructor's structure (43 pages, 26 tables, 7 figures, 72 equations; every cross-reference resolved in the second build pass).
+* Still no trained model and no WER, DER or speaker-count result. Kaldi and training are scheduled for an unattended night run.

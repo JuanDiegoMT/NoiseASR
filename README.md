@@ -18,28 +18,27 @@ de cómputo y de tasa de transmisión?
 
 ## Estado actual
 
-**La implementación está en validación. No hay modelos entrenados ni resultados de reconocimiento medidos.**
+**La implementación está en validación. Los datos smoke están listos, pero no hay modelos entrenados ni
+resultados de reconocimiento medidos.** Estado al 29 de noviembre de 2026:
 
 | Parte | Estado |
 |---|---|
-| Código de audio, canal, PCM, información y filtros | Escrito y con pruebas unitarias en el equipo original |
-| Autoencoder, modelo de hablante y VAD | Escritos; solo pruebas de gradiente con datos generados |
-| Kaldi | Compilación iniciada; no terminada |
+| Código de audio, canal, PCM, información y filtros | 48 pruebas unitarias pasan en WSL (Python 3.11.18) |
+| Autoencoder, modelo de hablante y VAD | Escritos; pasan pruebas de gradiente y de Adam; sin entrenar |
+| Datos smoke | Listos: 2608 enunciados de Mini LibriSpeech, 30 conversaciones y ruido generado |
+| Kaldi | Compilación iniciada y detenida para liberar memoria; pendiente |
 | Modelos en `artifacts/` | Ninguno |
 | WER, DER y conteo de hablantes | Sin medir |
-| Paquete `speechlab/data/` | **Falta en Git** (ver abajo) |
+| Paquete `speechlab/data/` | Reescrito el 29 de noviembre ([decisión 14](docs/DECISIONS.md)) |
 
 Sin modelos, el análisis de voz responde `MODEL_NOT_READY` en lugar de inventar texto. El detalle está en
-[estado por etapas](docs/STATUS.md), [registro de verificación](docs/VERIFICATION.md) y
-[decisiones](docs/DECISIONS.md). La [especificación técnica](NOISE_ROBUST_ASR_PROJECT_SPEC.md) completa se conserva.
+[estado por etapas](docs/STATUS.md), [registro de verificación](docs/VERIFICATION.md),
+[decisiones](docs/DECISIONS.md) y [plan por fases](docs/PLAN_FASES.md). La
+[especificación técnica](NOISE_ROBUST_ASR_PROJECT_SPEC.md) completa se conserva.
 
-### Problema conocido: falta `speechlab/data/`
-
-La regla `data/` de [.gitignore](.gitignore) excluye la carpeta de corpus de la raíz, pero también
-excluye el paquete de código `speechlab/data/`. Ese paquete (`manifests`, `librispeech`, `musan`,
-`synthetic`, `ami`) no llegó al repositorio. Lo importan la API, el benchmark, el entrenamiento y varios
-scripts, que fallan con `ModuleNotFoundError: No module named 'speechlab.data'` hasta recuperarlo.
-Los módulos de `speechlab/audio/` no dependen de él.
+El paquete `speechlab/data/` faltaba en Git: la regla `data/` de [.gitignore](.gitignore), pensada para la
+carpeta de corpus, también lo excluía. Se reescribió a partir de lo que esperan sus consumidores y la regla
+quedó anclada a `/data/`. Con él, el perfil smoke da los mismos conteos que el equipo original.
 
 ## Flujo del sistema
 
@@ -122,6 +121,9 @@ Detalles en [datos y procedencia](docs/DATA.md).
 
 Las etapas van en orden. Escalar al perfil final solo después de pasar smoke.
 
+Sin MUSAN (unos 11 GB), usar `--datasets librispeech lm` al descargar y `--noise-source generated` al
+preparar. Así se prepararon los datos del preinforme; el ruido generado se declara como tal en los resultados.
+
 ```bash
 python -m scripts.download_data --profile smoke --datasets librispeech musan lm
 python -m scripts.prepare_data --profile smoke
@@ -191,19 +193,25 @@ Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navega
 
 ## Informe del proyecto
 
-- [Preinforme en Word](docs/Preinforme_Proyecto_Final_NoiseASR.docx), versión del 28 de noviembre de 2026.
+- [Preinforme en Word](docs/Preinforme_Proyecto_Final_NoiseASR.docx), versión del 29 de noviembre de 2026.
+  Sigue la estructura del docente: introducción, problema, objetivos, marco teórico, metodología,
+  resultados, análisis, conclusiones, cierre con preguntas y bibliografía.
 - Las figuras y cifras se generan con `docs/informe/generar_figuras_preinforme.py` a partir de
-  `speechlab/audio`. Cada cifra queda en [trazabilidad.json](docs/informe/trazabilidad.json).
+  `speechlab/audio` y, con `--datos`, de los manifiestos reales del perfil smoke. Cada cifra queda en
+  [trazabilidad.json](docs/informe/trazabilidad.json); la corrida de pruebas, en
+  [pruebas.json](docs/informe/pruebas.json).
 - El documento se construye con `docs/informe/generar_preinforme.py` sobre la plantilla UNAL.
 
 ```powershell
-python docs/informe/generar_figuras_preinforme.py
+python docs/informe/generar_figuras_preinforme.py --datos <carpeta data/ del clon> --commit-datos <commit>
 python docs/informe/generar_preinforme.py --sobrescribir
 powershell -File docs/informe/revisar_word.ps1 -Pdf
 ```
 
 Esto requiere Windows con Word, `numpy`, `scipy`, `soundfile`, `matplotlib`, `python-docx` y `lxml`.
-Los controles del preinforme son sintéticos: no son mediciones con voz.
+Desde Windows, la carpeta de un clon en WSL se ve como `\\wsl.localhost\Ubuntu-24.04\home\<usuario>\NoiseASR\data`.
+Los controles DSP del preinforme usan una señal sintética; la sección de datos usa voz real. No hay todavía
+WER ni DER.
 
 ## Organización
 

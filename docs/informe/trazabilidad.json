@@ -1,7 +1,7 @@
 {
-  "generado": "2026-11-28T18:04:39",
+  "generado": "2026-11-29T22:44:55",
   "entorno": {
-    "commit": "4c861fc",
+    "commit": "f947b16",
     "python": "3.14.3",
     "sistema": "Windows-10-10.0.19045-SP0",
     "numpy": "2.5.4",
@@ -110,7 +110,9 @@
       }
     },
     "error_max_snr_realizada_dB": 5.318728076757994e-07,
-    "pares_snr_probados": 20
+    "pares_snr_probados": 20,
+    "ganancia_comun_min": 0.091038,
+    "pares_con_ganancia_menor_que_1": 9
   },
   "pcm": {
     "funciones": [
@@ -213,6 +215,265 @@
         "factible_en_principio": false
       }
     ]
+  },
+  "datos_smoke": {
+    "origen": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\data",
+    "commit": "76beb6d",
+    "audit": {
+      "train": {
+        "items": 1427,
+        "hours": 4.9893,
+        "duplicate_audio": 0,
+        "speakers": 26
+      },
+      "test": {
+        "items": 92,
+        "hours": 0.3215,
+        "duplicate_audio": 0,
+        "speakers": 2
+      },
+      "dev": {
+        "items": 1089,
+        "hours": 2.0358,
+        "duplicate_audio": 0,
+        "speakers": 26
+      },
+      "checked_keys": [
+        "sha256",
+        "utt_id",
+        "speaker_id",
+        "recording_id"
+      ],
+      "noise": {
+        "train": {
+          "items": 6,
+          "hours": 0.0167,
+          "duplicate_audio": 0,
+          "categories": [
+            "hum",
+            "pink",
+            "white"
+          ]
+        },
+        "dev": {
+          "items": 6,
+          "hours": 0.0167,
+          "duplicate_audio": 0,
+          "categories": [
+            "hum",
+            "pink",
+            "white"
+          ]
+        },
+        "test": {
+          "items": 2,
+          "hours": 0.0056,
+          "duplicate_audio": 0,
+          "categories": [
+            "impulsive"
+          ]
+        },
+        "checked_keys": [
+          "sha256",
+          "noise_id"
+        ]
+      },
+      "noise_source": "generated",
+      "profile": "smoke",
+      "seed": 42,
+      "smoke_test_provenance": "speaker-disjoint holdout of mini train"
+    },
+    "particiones": {
+      "train": {
+        "enunciados": 1427,
+        "hablantes": 26,
+        "horas": 4.989,
+        "media_s": 12.59
+      },
+      "dev": {
+        "enunciados": 1089,
+        "hablantes": 26,
+        "horas": 2.036,
+        "media_s": 6.73
+      },
+      "test": {
+        "enunciados": 92,
+        "hablantes": 2,
+        "horas": 0.321,
+        "media_s": 12.58
+      }
+    },
+    "conversaciones": {
+      "train": {
+        "n": 10,
+        "hablantes": [
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          4,
+          5,
+          6
+        ],
+        "turnos": [
+          3,
+          6
+        ],
+        "duracion_s": [
+          44.7,
+          78.2
+        ],
+        "duracion_media_s": 59.1,
+        "snr_db": [
+          1.9,
+          19.1
+        ],
+        "error_max_snr_db": 3.974544711127237e-07,
+        "ruido": [
+          "hum",
+          "pink",
+          "white"
+        ]
+      },
+      "dev": {
+        "n": 10,
+        "hablantes": [
+          1,
+          1,
+          2,
+          2,
+          3,
+          3,
+          4,
+          4,
+          5,
+          6
+        ],
+        "turnos": [
+          3,
+          11
+        ],
+        "duracion_s": [
+          31.0,
+          65.8
+        ],
+        "duracion_media_s": 49.1,
+        "snr_db": [
+          1.6,
+          15.3
+        ],
+        "error_max_snr_db": 2.891666754933908e-07,
+        "ruido": [
+          "hum",
+          "pink",
+          "white"
+        ]
+      },
+      "test": {
+        "n": 10,
+        "hablantes": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "turnos": [
+          3,
+          5
+        ],
+        "duracion_s": [
+          41.5,
+          59.8
+        ],
+        "duracion_media_s": 50.3,
+        "snr_db": [
+          6.5,
+          16.5
+        ],
+        "error_max_snr_db": 4.925909120601091e-07,
+        "ruido": [
+          "impulsive"
+        ]
+      }
+    },
+    "ruido": {
+      "train": {
+        "archivos": 6,
+        "categorias": [
+          "hum",
+          "pink",
+          "white"
+        ]
+      },
+      "dev": {
+        "archivos": 6,
+        "categorias": [
+          "hum",
+          "pink",
+          "white"
+        ]
+      },
+      "test": {
+        "archivos": 2,
+        "categorias": [
+          "impulsive"
+        ]
+      }
+    },
+    "descargas": {
+      "train-clean-5.tar.gz": {
+        "bytes": 332954390,
+        "estado": "complete",
+        "md5_publicador": true
+      },
+      "dev-clean-2.tar.gz": {
+        "bytes": 126046265,
+        "estado": "complete",
+        "md5_publicador": true
+      },
+      "librispeech-vocab.txt": {
+        "bytes": 1737588,
+        "estado": "complete",
+        "md5_publicador": false
+      },
+      "librispeech-lexicon.txt": {
+        "bytes": 5627653,
+        "estado": "complete",
+        "md5_publicador": false
+      },
+      "3-gram.pruned.3e-7.arpa.gz": {
+        "bytes": 13654242,
+        "estado": "complete",
+        "md5_publicador": false
+      }
+    },
+    "conversacion_figura": {
+      "recording_id": "syn_test_0009",
+      "hablantes": 2,
+      "turnos": 5,
+      "duracion_s": 59.81,
+      "snr_db": 9.253,
+      "snr_realizada_db": 9.253485,
+      "ruido": "impulsive",
+      "noise_id": "impulsive_20043",
+      "ganancia": 0.6894165297326615,
+      "fuentes": [
+        "3947-13262-0027",
+        "1970-28415-0002",
+        "3947-13262-0040",
+        "1970-28415-0008",
+        "3947-13262-0045"
+      ]
+    }
   },
   "senal_armonica_estadisticas": {
     "energy": 1055.388029,
