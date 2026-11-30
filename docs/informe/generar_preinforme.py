@@ -1721,9 +1721,18 @@ class Informe:
                 self.p(f"La diferencia pareada de WER, sin mejora menos autoencoder, fue de {num(ic['mean_difference_pp'], 1)} "
                        f"puntos, con un intervalo de confianza del 95 % de {num(bajo, 1)} a {num(alto, 1)} puntos "
                        f"({ic['pairs']} pares, remuestreo con {ic['replicates']} réplicas): {lectura}.")
+            if None not in (a["raw"]["wer"], a["classical"]["wer"]) and a["classical"]["wer"] > a["raw"]["wer"]:
+                self.p("La rama clásica sube la WER con voz limpia. Una causa probable es su pasa-banda de 100 a "
+                       "3800 Hz: quita la banda de 3,8 a 8 kHz, que el ASR sí vio al entrenar con LibriSpeech a "
+                       "16 kHz y que entra en sus MFCC.")
+            aciertos = self.lista_es([num(a[r]["conteo_exacto"] * e0["grabaciones"], 0) for r in RAMAS_ES
+                                      if a[r]["conteo_exacto"] is not None])
             self.p(f"La DER con turnos predichos fue de {pct(a['raw']['der'])} sin mejora, {pct(a['classical']['der'])} "
-                   f"con la rama clásica y {pct(a['dae']['der'])} con el autoencoder. El factor de tiempo real medio "
-                   f"fue {dec(a['raw']['rtf'], 2)}, {dec(a['classical']['rtf'], 2)} y {dec(a['dae']['rtf'], 2)}"
+                   f"con la rama clásica y {pct(a['dae']['der'])} con el autoencoder, y el número de hablantes fue "
+                   f"exacto en {aciertos} de {e0['grabaciones']} conversaciones, en el mismo orden. La cpWER es mucho "
+                   "mayor que la WER porque cada palabra atribuida al hablante equivocado cuenta dos veces: como "
+                   "borrado en el texto de un hablante y como inserción en el de otro. El factor de tiempo real "
+                   f"medio fue {dec(a['raw']['rtf'], 2)}, {dec(a['classical']['rtf'], 2)} y {dec(a['dae']['rtf'], 2)}"
                    + (": las tres ramas procesan más rápido que la duración del audio."
                       if all(a[r]["rtf"] is not None and a[r]["rtf"] < 1 for r in RAMAS_ES) else "."))
         if "e1" in h:
