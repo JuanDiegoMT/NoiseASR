@@ -520,13 +520,21 @@ def entrenamiento(traza, clon):
     if (art / "asr" / "metadata.json").exists():
         meta = leer(art / "asr" / "metadata.json")
         asr = {"kaldi_commit": meta["kaldi_commit"], "decode": meta["decode"], "hojas": 2000, "gaussianas": 10000}
+        def leer_wer(archivo):
+            linea = next((x for x in archivo.read_text(encoding="utf-8").splitlines() if x.startswith("%WER")), "")
+            return wer_kaldi(f"{linea} {archivo.name}") if linea else None
+
         mejor = decode / "scoring_kaldi" / "best_wer"
         if mejor.exists():
             asr["mejor_dev"] = wer_kaldi(mejor.read_text(encoding="utf-8"))
+        else:  # local/score.sh de mini_librispeech deja un wer_<peso LM>_<penalización> por combinación
+            filas = [f for f in map(leer_wer, sorted(decode.glob("wer_*_*"))) if f]
+            if filas:
+                asr["mejor_dev"] = min(filas, key=lambda f: f["wer"])
+                asr["rejilla_dev"] = len(filas)
         defecto = decode / f"wer_{int(meta['decode']['lm_weight'])}_{meta['decode']['word_insertion_penalty']:.1f}"
         if defecto.exists():
-            linea = next((x for x in defecto.read_text(encoding="utf-8").splitlines() if x.startswith("%WER")), "")
-            asr["defecto_dev"] = wer_kaldi(linea)
+            asr["defecto_dev"] = leer_wer(defecto)
         modelos["asr"] = asr
     if (art / "validated.json").exists():
         val = leer(art / "validated.json")
