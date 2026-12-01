@@ -466,9 +466,11 @@ def verdad(valor):
 
 
 def a_clon(ruta, clon):
-    """Ruta Linux del clon de WSL -> la misma ruta vista desde aquí."""
+    """Ruta Linux del clon de WSL (absoluta o relativa a su raíz) -> la misma ruta vista desde aquí."""
     ruta = str(ruta)
-    return Path(clon) / ruta.split("/NoiseASR/", 1)[1] if "/NoiseASR/" in ruta else Path(ruta)
+    if "/NoiseASR/" in ruta:
+        return Path(clon) / ruta.split("/NoiseASR/", 1)[1]
+    return Path(ruta) if ruta.startswith("/") else Path(clon) / ruta  # run_demo imprime rutas relativas
 
 
 def wer_kaldi(texto):
