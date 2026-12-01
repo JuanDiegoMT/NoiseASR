@@ -1,7 +1,7 @@
 # Plan por fases para terminar NoiseASR
 
-Actualizado: domingo 29 de noviembre de 2026, 23:12 (Bogotá); la tabla de estado se revisó a esa hora y
-el resto del plan conserva la versión de las 16:30. Entrega: lunes 30 de noviembre de 2026.
+Actualizado: lunes 30 de noviembre de 2026, 22:30 (Bogotá); la tabla de estado se revisó a esa hora y
+el resto del plan conserva la versión del domingo a las 16:30. Entrega: lunes 30 de noviembre de 2026.
 
 Este plan reemplaza al anterior. De ese plan ya se cerraron la fase 0 (documentación en `main`) y la
 fase 2 (entorno de WSL). Aquí la numeración vuelve a empezar desde lo que falta.
@@ -10,16 +10,17 @@ fase 2 (entorno de WSL). Aquí la numeración vuelve a empezar desde lo que falt
 
 | Parte | Estado | Evidencia |
 |---|---|---|
-| `main` en GitHub | `4d35ac8`, igual a `origin/main` | `git status -sb` → `## main...origin/main` |
-| README y preinforme | Versión del 29 de noviembre en `fase-1-speechlab-data`; entra a `main` por PR | Commit `33b6d22` |
+| `main` en GitHub | `4d35ac8`, sin cambios; 0 pull requests | `git ls-remote --heads origin` y la API de GitHub, 30 nov 22:04 |
+| README y preinforme | Versión del 30 de noviembre en `fase-6-experimentos`; entra a `main` por PR | Commit `1782c63` (54 páginas) |
 | Python 3.11 en WSL | Listo en `~/.cache/speechlab-runtime/.venv` | `python -V` → `Python 3.11.18` |
 | Paquetes de `requirements.lock` | Instalados (67) | Reporte de la fase 2 anterior |
 | F1: `speechlab/data/` | Reescrito; `.gitignore` anclado a `/data/` | Commit `76beb6d`, decisión 14 |
-| F2: ruff y pruebas | 48 pasan, 1 de integración excluida | `48 passed, 1 deselected in 23.72s` |
-| F3: Kaldi | Compilación iniciada y detenida para liberar memoria | `bash scripts/setup_kaldi.sh` la reanuda |
+| F2: ruff y pruebas | 51 pasan; la de integración pasa con los modelos | `51 passed, 1 deselected in 24.38s`; `1 passed` en integración |
+| F3: Kaldi | Compilado el 30 nov en 43 min con 2 hilos | Decisión 15; `logs/dia_kaldi_build.log` del clon |
 | F4: corpus en `data/` | Smoke listo en `~/NoiseASR/data` | `audit.json`: 1427, 1089 y 92 enunciados; 30 conversaciones |
-| Modelos en `artifacts/smoke/` | **Ninguno** | — |
-| WER, DER, cpWER, RTF | **Sin medir** | — |
+| F5: modelos en `artifacts/smoke/` | `dae`, `speaker` y `asr` entrenados; fuera de Git | WER de desarrollo del ASR: 30,66 % con peso 10 |
+| F6: validación y experimentos | Validación pasa; E0, E1, E3 y E5 sin fallas | `artifacts/smoke/validated.json`; corridas en `docs/VERIFICATION.md` |
+| F7: informe y presentación | Preinforme con cifras reales; faltan demo, presentación o video y PR | `docs/Preinforme_Proyecto_Final_NoiseASR.docx` |
 | Recursos de WSL | 8 núcleos, 7 GiB de RAM (5 libres), 951 GB libres en `/` | `nproc`, `free -g`, `df -h /` |
 
 ## 2. Mapa de fases

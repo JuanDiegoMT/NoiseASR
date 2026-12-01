@@ -18,20 +18,35 @@ de cómputo y de tasa de transmisión?
 
 ## Estado actual
 
-**La implementación está en validación. Los datos smoke están listos, pero no hay modelos entrenados ni
-resultados de reconocimiento medidos.** Estado al 29 de noviembre de 2026:
+**El sistema funciona de punta a punta en el perfil smoke: los tres modelos están entrenados y E0, E1, E3
+y E5 tienen cifras medidas. Es un perfil pequeño, con 2 hablantes de prueba.** Estado al 30 de noviembre
+de 2026:
 
 | Parte | Estado |
 |---|---|
-| Código de audio, canal, PCM, información y filtros | 48 pruebas unitarias pasan en WSL (Python 3.11.18) |
-| Autoencoder y modelo de hablante | Entrenados en smoke el 30 de noviembre (solo diagnósticos de desarrollo) |
+| Pruebas | 51 unitarias pasan en WSL (Python 3.11.18); la de integración pasa con los modelos |
 | Datos smoke | Listos: 2608 enunciados de Mini LibriSpeech, 30 conversaciones y ruido generado |
-| Kaldi | La compilación falló con LAPACK 3.12; arreglo probado en `src/matrix` ([decisión 15](docs/DECISIONS.md)) |
-| Modelos en `artifacts/` | `dae` y `speaker` en el clon de WSL (fuera de Git); falta `asr` |
-| WER, DER y conteo de hablantes | Sin medir |
+| Kaldi | Compilado en el commit fijado ([decisión 15](docs/DECISIONS.md)) |
+| Modelos en `artifacts/smoke/` | `dae`, `speaker` y `asr` entrenados en el clon de WSL; fuera de Git |
+| Validación | `scripts.validate_models` pasó y escribió `artifacts/smoke/validated.json` |
+| Experimentos | E0 con 10 conversaciones; E1 y E3 con 3 por condición y turnos predichos; E5 |
 | Paquete `speechlab/data/` | Reescrito el 29 de noviembre ([decisión 14](docs/DECISIONS.md)) |
+| Falta | Demostración con micrófono, presentación o video y fusión en `main` |
 
-Sin modelos, el análisis de voz responde `MODEL_NOT_READY` en lugar de inventar texto. El detalle está en
+WER con turnos predichos, perfil smoke:
+
+| Prueba | Sin mejora | Clásica | Autoencoder |
+|---|---|---|---|
+| E0, voz limpia | 20,6 % | 29,8 % | 22,2 % |
+| E1, ruido (21 condiciones sumadas) | 64,2 % | 69,2 % | 58,8 % |
+| E3, 16 kHz y 16 bits, sin ruido | 19,3 % | 28,6 % | 20,8 % |
+| E3, 8 kHz y 8 bits, sin ruido | 55,1 % | 52,1 % | 51,4 % |
+
+En E0, la diferencia entre la señal sin mejora y el autoencoder no es concluyente. Un audio de 290 s pasó
+por las tres ramas en 975 s, pero el sistema contó 1 hablante donde había 2. Los modelos no están en Git:
+hay que entrenarlos con el procedimiento smoke o copiarlos de `artifacts/smoke/`.
+
+Si falta un modelo, el análisis de voz responde `MODEL_NOT_READY` en lugar de inventar texto. El detalle está en
 [estado por etapas](docs/STATUS.md), [registro de verificación](docs/VERIFICATION.md),
 [decisiones](docs/DECISIONS.md) y [plan por fases](docs/PLAN_FASES.md). La
 [especificación técnica](NOISE_ROBUST_ASR_PROJECT_SPEC.md) completa se conserva.
@@ -188,12 +203,14 @@ no descargan corpus. La demostración DSP usa senos sintéticos y no dice nada d
 
 Primero `E0 --limit 1`, luego 10 grabaciones smoke en E0, E1 y E3. Los resultados se guardan en
 `results/<run_id>/` (ignorado por Git) con configuración, versiones, hashes, `per_recording.csv`,
-`aggregate.csv`, `failures.json` y figuras. Sin referencia, WER, DER y SNR quedan nulos.
+`aggregate.csv`, `failures.json` y figuras. Sin referencia, WER, DER y SNR quedan nulos. Cada fila terminada
+se agrega a `rows.jsonl`; si una corrida se detiene, `python -m scripts.rebuild_report results/<run_id>` arma
+su reporte con esas filas y lo marca como parcial.
 Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navegador en [demostración](docs/DEMO.md).
 
 ## Informe del proyecto
 
-- [Preinforme en Word](docs/Preinforme_Proyecto_Final_NoiseASR.docx), versión del 29 de noviembre de 2026.
+- [Preinforme en Word](docs/Preinforme_Proyecto_Final_NoiseASR.docx), versión del 30 de noviembre de 2026.
   Sigue la estructura del docente: introducción, problema, objetivos, marco teórico, metodología,
   resultados, análisis, conclusiones, cierre con preguntas y bibliografía.
 - Las figuras y cifras se generan con `docs/informe/generar_figuras_preinforme.py` a partir de
@@ -210,8 +227,8 @@ powershell -File docs/informe/revisar_word.ps1 -Pdf
 
 Esto requiere Windows con Word, `numpy`, `scipy`, `soundfile`, `matplotlib`, `python-docx` y `lxml`.
 Desde Windows, la carpeta de un clon en WSL se ve como `\\wsl.localhost\Ubuntu-24.04\home\<usuario>\NoiseASR\data`.
-Los controles DSP del preinforme usan una señal sintética; la sección de datos usa voz real. No hay todavía
-WER ni DER.
+`artifacts/`, `results/` y `logs/` se leen del mismo clon (opción `--clon` para otra carpeta). Los controles
+DSP del preinforme usan una señal sintética; la sección 6 trae WER y DER medidas con voz en E0, E1 y E3.
 
 ## Organización
 
