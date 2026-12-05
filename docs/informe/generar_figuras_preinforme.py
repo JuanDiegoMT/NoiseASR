@@ -625,6 +625,28 @@ def experimentos(traza, clon):
                         "grabaciones": len({f["recording_id"] for f in filas}),
                         "completas": sum(f.get("status") == "completed" for f in filas),
                         "fallas": len(fallas), "codigos_falla": codigos, "agregado": agregado}
+        predichas = [f for f in filas if f.get("status") == "completed" and not verdad(f["oracle_turns"])]
+        # RTF medio por rama con turnos predichos (cada fila es una grabación en una condición).
+        resumen[exp]["rtf_ramas"] = {
+            rama: float(np.mean(v)) for rama in RAMAS
+            if (v := [numero(f["rtf"]) for f in predichas if f["branch"] == rama and numero(f["rtf"]) is not None])}
+        if exp == "E1":
+            grupos = {}
+            for f in predichas:
+                grupos.setdefault(f"{f['condition']}|{f['branch']}", []).append(f)
+            resumen[exp]["ic95"] = {
+                clave: {"wer": ic_bootstrap(g, ("wer_S", "wer_D", "wer_I"), "wer_N"),
+                        "der": ic_bootstrap(g, ("der_miss", "der_fa", "der_conf"), "der_ref_seconds")}
+                for clave, g in grupos.items()}
+        if exp == "E0":
+            conteo = {}
+            for f in predichas:
+                ref, pred = numero(f.get("ref_speaker_count")), numero(f.get("pred_speaker_count"))
+                if ref is not None and pred is not None:
+                    clave = f"{int(ref)}|{int(pred)}"
+                    conteo.setdefault(f["branch"], {}).setdefault(clave, 0)
+                    conteo[f["branch"]][clave] += 1
+            resumen[exp]["conteo"] = conteo
         if exp in ("E1", "E3"):
             # Partes de la DER y conteo de hablantes por condición y rama (turnos predichos).
             partes = {}
@@ -659,19 +681,109 @@ def experimentos(traza, clon):
     traza["experimentos"] = resumen
     if "E1" in resumen:
         figura_e1(resumen["E1"])
+    if "E3" in resumen:
+        figura_e3(resumen["E3"])
+    if "E0" in resumen and resumen["E0"].get("conteo"):
+        figura_conteo_rtf(resumen)
+
+
+def ic_bootstrap(filas, errores, total, replicas=1000, semilla=42):
+    """IC del 95 % de una tasa sumada (errores / total), remuestreando grabaciones con reemplazo.
+
+    Mismas réplicas y semilla que benchmark.bootstrap_replicates y seed de configs/smoke.yaml.
+    """
+    e = np.array([sum(numero(f.get(c)) or 0.0 for c in errores) for f in filas])
+    n = np.array([numero(f.get(total)) or 0.0 for f in filas])
+    if len(e) < 2 or n.sum() <= 0:
+        return None
+    idx = np.random.default_rng(semilla).integers(0, len(e), (replicas, len(e)))
+    den = n[idx].sum(axis=1)
+    valores = e[idx].sum(axis=1)[den > 0] / den[den > 0]
+    return [float(x) for x in np.quantile(valores, [0.025, 0.975])]
+
+
+def figura_e3(e3):
+    pred = [a for a in e3["agregado"] if not a["referencia"] and a["wer"] is not None]
+    colores = {4000: NARANJA, 8000: VERDE, 16000: AZUL}
+    fig, ejes = plt.subplots(2, 3, figsize=(7.2, 5.0), sharex=True, sharey=True, layout="constrained")
+    for fila_ax, (snr, titulo_fila) in enumerate(((None, "sin ruido"), (5.0, "ruido blanco a 5 dB"))):
+        for col, (rama, etiqueta) in enumerate(RAMAS.items()):
+            ax = ejes[fila_ax, col]
+            for fs, color in colores.items():
+                puntos = sorted((fs * a["bits"] / 1000, 100 * a["wer"]) for a in pred
+                                if a["rama"] == rama and a["fs"] == fs and a["snr_db"] == snr)
+                if puntos:
+                    ax.plot(*zip(*puntos), "o-", lw=2, ms=4.5, color=color, label=f"fs = {fs // 1000} kHz")
+            ax.set_xscale("log", base=2)
+            ax.set_xticks([16, 32, 64, 128, 256], ["16", "32", "64", "128", "256"])
+            ax.set_ylim(0, 100)
+            ax.grid(alpha=0.35)
+            ax.set_title(f"{etiqueta}, {titulo_fila}", fontsize=9.5)
+            if col == 0:
+                ax.set_ylabel("WER [%]")
+            if fila_ax == 1:
+                ax.set_xlabel("Tasa PCM R [kbit/s]")
+    ejes[0, 0].legend(fontsize=8.5, frameon=False, loc="lower left")
+    guardar(fig, "fig_10_e3_tasa_wer")
+
+
+def figura_conteo_rtf(resumen):
+    conteo = resumen["E0"]["conteo"]
+    pares = [tuple(map(int, k.split("|"))) for c in conteo.values() for k in c]
+    reales = sorted({r for r, _ in pares})
+    predichos = list(range(1, max(p for _, p in pares) + 1))
+    fig, ejes = plt.subplot_mosaic([["raw", "classical", "dae"], ["rtf", "rtf", "rtf"]], figsize=(7.2, 5.6),
+                                   layout="constrained", height_ratios=[1, 1.15])
+    for rama, etiqueta in RAMAS.items():
+        ax = ejes[rama]
+        m = np.array([[conteo.get(rama, {}).get(f"{r}|{p}", 0) for p in predichos] for r in reales])
+        ax.imshow(m, cmap="Blues", vmin=0, vmax=max(1, m.max()))
+        for i in range(len(reales)):
+            for j in range(len(predichos)):
+                ax.text(j, i, str(m[i, j]), ha="center", va="center", fontsize=11,
+                        color="white" if m[i, j] > m.max() / 2 else "#202020")
+        ax.set_xticks(range(len(predichos)), predichos)
+        ax.set_yticks(range(len(reales)), reales)
+        ax.set_xlabel("Hablantes estimados")
+        if rama == "raw":
+            ax.set_ylabel("Hablantes reales")
+        exactas = sum(m[i, j] for i, r in enumerate(reales) for j, p in enumerate(predichos) if r == p)
+        ax.set_title(f"{etiqueta}: {exactas} de {m.sum()}", fontsize=10)
+    ax = ejes["rtf"]
+    exps = [x for x in ("E0", "E1", "E3") if resumen.get(x, {}).get("rtf_ramas")]
+    ancho = 0.26
+    for k, (rama, etiqueta) in enumerate(RAMAS.items()):
+        valores = [resumen[x]["rtf_ramas"].get(rama, np.nan) for x in exps]
+        barras = ax.bar(np.arange(len(exps)) + (k - 1) * ancho, valores, ancho, color=COLOR_RAMA[rama], label=etiqueta)
+        ax.bar_label(barras, fontsize=8.5, padding=2, labels=[f"{v:.2f}".replace(".", ",") for v in valores])
+    ax.axhline(1, color=ROJO, ls="--", lw=1.5, label="Tiempo real (RTF = 1)")
+    ax.set_xticks(range(len(exps)), [f"{x} (turnos predichos)" for x in exps])
+    ax.set_ylabel("RTF medio")
+    ax.set_ylim(0, 1.3 * max(1.0, max(max(resumen[x]["rtf_ramas"].values()) for x in exps)))  # sitio para la leyenda
+    ax.grid(alpha=0.35, axis="y")
+    ax.legend(fontsize=8.5, frameon=False, ncol=4, loc="upper left")
+    guardar(fig, "fig_11_conteo_rtf")
 
 
 def figura_e1(e1):
     pred = [a for a in e1["agregado"] if not a["referencia"]]
+    ic = e1.get("ic95") or {}
     fig, ejes = plt.subplots(2, 3, figsize=(7.2, 5.2), sharex=True, sharey="row", layout="constrained")
     for col, (ruido, titulo) in enumerate(RUIDOS_E1.items()):
         for fila_ax, (metrica, nombre) in enumerate((("wer", "WER [%]"), ("der", "DER [%]"))):
             ax = ejes[fila_ax, col]
             for rama, etiqueta in RAMAS.items():
-                puntos = sorted((a["snr_db"], 100 * a[metrica]) for a in pred
-                                if a["ruido"] == ruido and a["rama"] == rama and a[metrica] is not None)
-                if puntos:
-                    ax.plot(*zip(*puntos), "o-", ms=3.5, color=COLOR_RAMA[rama], label=etiqueta)
+                filas = sorted((a for a in pred if a["ruido"] == ruido and a["rama"] == rama and a[metrica] is not None),
+                               key=lambda a: a["snr_db"])
+                if not filas:
+                    continue
+                x = [a["snr_db"] for a in filas]
+                ax.plot(x, [100 * a[metrica] for a in filas], "o-", lw=2, ms=3.5, color=COLOR_RAMA[rama],
+                        label=etiqueta)
+                bandas = [(ic.get(f"{a['condicion']}|{rama}") or {}).get(metrica) for a in filas]
+                if all(bandas):
+                    ax.fill_between(x, [100 * b[0] for b in bandas], [100 * b[1] for b in bandas],
+                                    color=COLOR_RAMA[rama], alpha=0.12, lw=0)
             ax.grid(alpha=0.35)
             if fila_ax == 0:
                 ax.set_title(titulo, fontsize=10.5)

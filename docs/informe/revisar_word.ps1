@@ -1,8 +1,8 @@
 param(
-    [string]$Documento = (Join-Path $PSScriptRoot '..\Preinforme_Proyecto_Final_NoiseASR.docx'),
+    [string]$Documento = (Join-Path $PSScriptRoot '..\Informe_Proyecto_Final_NoiseASR.docx'),
     [switch]$Pdf
 )
-# Actualiza los campos SEQ y el índice del preinforme en Word y, con -Pdf,
+# Actualiza los campos SEQ y el índice del informe en Word y, con -Pdf,
 # exporta un PDF de revisión junto al documento. Requiere Word de escritorio.
 $ErrorActionPreference = 'Stop'
 $ruta = (Resolve-Path -LiteralPath $Documento).Path
