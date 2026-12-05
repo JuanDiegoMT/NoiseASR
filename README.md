@@ -32,7 +32,9 @@ de 2026:
 | Experimentos | E0 con 10 conversaciones; E1 y E3 con 3 por condición y turnos predichos; E5 |
 | Paquete `speechlab/data/` | Reescrito el 29 de noviembre ([decisión 14](docs/DECISIONS.md)) |
 | Respaldo | Modelos y resultados empaquetados el 5 de diciembre, fuera de Git |
-| Falta | Demostración con micrófono, póster y presentación (entrega: 7 de diciembre) |
+| Pruebas | El 5 de diciembre: ruff, 51 unitarias, integración, salud y la API de punta a punta con WAV, WebM, MP3 y el simulador, sin fallas ([verificación](docs/VERIFICATION.md)) |
+| Póster | A1 vertical en `docs/Poster_NoiseASR_A1.pptx`, con las cifras de las corridas del 30 de noviembre |
+| Falta | Demostración con micrófono y presentación (entrega: 7 de diciembre) |
 
 WER con turnos predichos, perfil smoke:
 
@@ -215,6 +217,9 @@ Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navega
   para la entrega del 7 de diciembre. Sigue la estructura del docente: introducción, problema, objetivos,
   marco teórico, metodología, resultados, análisis, conclusiones, cierre con preguntas y bibliografía.
 - [Preinforme del 30 de noviembre](docs/Preinforme_Proyecto_Final_NoiseASR.docx), como quedó entregado.
+- [Póster A1](docs/Poster_NoiseASR_A1.pptx) (59,4 × 84,1 cm). `python docs/informe/generar_poster.py --pdf`
+  lo arma desde `trazabilidad.json`, exporta el PDF con PowerPoint y lo revisa: 300 ppp, letra de 20 pt o más
+  y fuentes incrustadas.
 - Las figuras y cifras se generan con `docs/informe/generar_figuras_preinforme.py` a partir de
   `speechlab/audio` y, con `--datos`, de los manifiestos reales del perfil smoke. Cada cifra queda en
   [trazabilidad.json](docs/informe/trazabilidad.json); la corrida de pruebas, en
