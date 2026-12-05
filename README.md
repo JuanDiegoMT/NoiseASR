@@ -31,7 +31,8 @@ de 2026:
 | Validación | `scripts.validate_models` pasó y escribió `artifacts/smoke/validated.json` |
 | Experimentos | E0 con 10 conversaciones; E1 y E3 con 3 por condición y turnos predichos; E5 |
 | Paquete `speechlab/data/` | Reescrito el 29 de noviembre ([decisión 14](docs/DECISIONS.md)) |
-| Falta | Demostración con micrófono, presentación o video y fusión en `main` |
+| Respaldo | Modelos y resultados empaquetados el 5 de diciembre, fuera de Git |
+| Falta | Demostración con micrófono, póster y presentación (entrega: 7 de diciembre) |
 
 WER con turnos predichos, perfil smoke:
 
@@ -210,9 +211,10 @@ Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navega
 
 ## Informe del proyecto
 
-- [Preinforme en Word](docs/Preinforme_Proyecto_Final_NoiseASR.docx), versión del 30 de noviembre de 2026.
-  Sigue la estructura del docente: introducción, problema, objetivos, marco teórico, metodología,
-  resultados, análisis, conclusiones, cierre con preguntas y bibliografía.
+- [Informe final en Word](docs/Informe_Proyecto_Final_NoiseASR.docx), versión del 5 de diciembre de 2026
+  para la entrega del 7 de diciembre. Sigue la estructura del docente: introducción, problema, objetivos,
+  marco teórico, metodología, resultados, análisis, conclusiones, cierre con preguntas y bibliografía.
+- [Preinforme del 30 de noviembre](docs/Preinforme_Proyecto_Final_NoiseASR.docx), como quedó entregado.
 - Las figuras y cifras se generan con `docs/informe/generar_figuras_preinforme.py` a partir de
   `speechlab/audio` y, con `--datos`, de los manifiestos reales del perfil smoke. Cada cifra queda en
   [trazabilidad.json](docs/informe/trazabilidad.json); la corrida de pruebas, en
