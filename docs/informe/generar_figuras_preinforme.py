@@ -1,19 +1,23 @@
-"""Controles DSP sintéticos y figuras del preinforme de NoiseASR.
+"""Controles DSP sintéticos, resumen de los datos smoke y figuras del preinforme de NoiseASR.
 
 Usa las funciones del repositorio (speechlab.audio.noise, pcm, filters e
-information) sobre señales generadas. No usa voz, corpus ni modelos: ninguna
-cifra de este script es un resultado de reconocimiento o diarización.
+information) sobre señales generadas. Con --datos lee además los manifiestos
+reales del perfil smoke (LibriSpeech y conversaciones) y dibuja una conversación
+de prueba. No usa modelos: ninguna cifra de este script es un resultado de
+reconocimiento o diarización.
 
 Salidas:
   results/preinforme/figuras/*.png|svg   (ignorado por Git)
   docs/informe/trazabilidad.json         (cifras, funciones y entorno)
 
 Uso, desde la raíz del repositorio:
-  python docs/informe/generar_figuras_preinforme.py
+  python docs/informe/generar_figuras_preinforme.py --datos <carpeta data/ del clon> --commit-datos <commit>
 """
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -23,6 +27,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 import scipy
+import soundfile as sf
 from scipy import signal
 
 matplotlib.use("Agg")
@@ -236,11 +241,12 @@ def stft_triplete(traza):
     fig.colorbar(im, ax=ejes, location="right", shrink=0.9, label="Magnitud [dB]")
     guardar(fig, "fig_04_stft_limpia_ruido_filtro")
 
-    pruebas = []
+    pruebas, ganancias = [], []
     for kind in ("white", "pink", "hum", "impulsive"):
         for obj in (-5, 0, 5, 10, 20):
             m = mix_noise(AudioRecord(s, FS), generate_noise(kind, len(s), FS, seed=3), obj, seed=3)
             pruebas.append(abs(m.realized_snr_db - obj))
+            ganancias.append(m.gain)
     traza["stft_y_snr"] = {
         "funciones": ["speechlab.audio.noise.mix_noise", "speechlab.audio.filters.apply_classical",
                       "scipy.signal.stft (Hann 512, salto 128; mismos parámetros que stft.py)"],
@@ -248,6 +254,8 @@ def stft_triplete(traza):
         "casos": casos,
         "error_max_snr_realizada_dB": float(max(pruebas)),
         "pares_snr_probados": len(pruebas),
+        "ganancia_comun_min": round(float(min(ganancias)), 6),
+        "pares_con_ganancia_menor_que_1": sum(g < 1 for g in ganancias),
     }
 
 
@@ -315,7 +323,8 @@ def capacidad_fig(traza):
         ax.axhline(R / 1000, color=GRIS, ls="--", lw=1)
         ax.text(-9.5, R / 1000 * 1.08, txt, fontsize=9.5, color="#404040")
     c_ej = capacity(8000, 20)
-    ax.plot([20], [c_ej / 1000], "o", color=ROJO, label=f"B = 8 kHz, 20 dB: {c_ej / 1000:.1f} kbit/s")
+    ax.plot([20], [c_ej / 1000], "o", color=ROJO,
+            label=f"B = 8 kHz, 20 dB: {c_ej / 1000:.1f} kbit/s".replace(".", ","))
     ax.set_ylim(top=900)
     ax.set_xlabel("SNR del enlace [dB]")
     ax.set_ylabel("Capacidad [kbit/s]")
@@ -335,7 +344,379 @@ def capacidad_fig(traza):
                           "diferencia_bps": abs(c_ej - float(directa)), "casos": casos}
 
 
+# ------------------------------------------------------- datos reales y figura 7
+NOMBRES_RUIDO = {"white": "blanco", "pink": "rosa", "hum": "zumbido", "impulsive": "impulsivo"}
+
+
+def leer_jsonl(path):
+    return [json.loads(linea) for linea in Path(path).read_text(encoding="utf-8").splitlines() if linea.strip()]
+
+
+def mapear(ruta, datos):
+    """Ruta Linux guardada en un manifiesto -> la misma ruta bajo la carpeta de datos accesible aquí."""
+    ruta = str(ruta)
+    return Path(datos) / ruta.split("/data/", 1)[1] if "/data/" in ruta else Path(ruta)
+
+
+def datos_reales(traza, datos, commit_datos):
+    """Resume los manifiestos smoke reales (LibriSpeech) y dibuja una conversación de prueba."""
+    base = Path(datos) / "manifests" / "smoke"
+    resumen = {"origen": str(datos), "commit": commit_datos,
+               "audit": json.loads((base / "audit.json").read_text(encoding="utf-8")),
+               "particiones": {}, "conversaciones": {}, "ruido": {}}
+    for split in ("train", "dev", "test"):
+        filas = leer_jsonl(base / f"{split}.jsonl")
+        duraciones = [f["duration_s"] for f in filas]
+        resumen["particiones"][split] = {
+            "enunciados": len(filas), "hablantes": len({f["speaker_id"] for f in filas}),
+            "horas": round(sum(duraciones) / 3600, 3), "media_s": round(float(np.mean(duraciones)), 2)}
+        conv = leer_jsonl(base / f"conversations_{split}.jsonl")
+        largos = [c["duration_s"] for c in conv]
+        turnos = [len(c["segments"]) for c in conv]
+        snrs = [c["snr_db"] for c in conv]
+        resumen["conversaciones"][split] = {
+            "n": len(conv), "hablantes": sorted(c["speaker_count"] for c in conv),
+            "turnos": [min(turnos), max(turnos)],
+            "duracion_s": [round(min(largos), 1), round(max(largos), 1)],
+            "duracion_media_s": round(float(np.mean(largos)), 1),
+            "snr_db": [round(min(snrs), 1), round(max(snrs), 1)],
+            "error_max_snr_db": float(max(abs(c["realized_snr_db"] - c["snr_db"]) for c in conv)),
+            "ruido": sorted({c["noise_category"] for c in conv})}
+        ruido = leer_jsonl(base / f"noise_{split}.jsonl")
+        resumen["ruido"][split] = {"archivos": len(ruido), "categorias": sorted({r["category"] for r in ruido})}
+    descargas = json.loads((Path(datos) / "download_manifest.json").read_text(encoding="utf-8"))
+    resumen["descargas"] = {nombre: {"bytes": d.get("bytes"), "estado": d.get("status"),
+                                     "md5_publicador": d.get("publisher_checksum_verified")}
+                            for nombre, d in descargas.items()}
+
+    # Conversación de prueba con dos hablantes y más turnos (desempate por identificador).
+    prueba = leer_jsonl(base / "conversations_test.jsonl")
+    elegida = max((c for c in prueba if c["speaker_count"] == 2),
+                  key=lambda c: (len(c["segments"]), c["recording_id"]))
+    limpio, fs = sf.read(str(mapear(elegida["clean_path"], datos)), dtype="float32")
+    ruidoso, _ = sf.read(str(mapear(elegida["noisy_path"], datos)), dtype="float32")
+    orden = list(dict.fromkeys(s["speaker_id"] for s in elegida["segments"]))
+    colores = [AZUL, VERDE, NARANJA, ROJO, "#7a4fbf", GRIS]
+    ruido_es = NOMBRES_RUIDO.get(elegida["noise_category"], elegida["noise_category"])
+    fig, ejes = plt.subplots(4, 1, figsize=(6.6, 8.4), sharex=True, layout="constrained",
+                             gridspec_kw={"height_ratios": [0.55, 1, 1, 1.5]})
+    for s in elegida["segments"]:
+        k = orden.index(s["speaker_id"])
+        ejes[0].barh(k, s["end_s"] - s["start_s"], left=s["start_s"], height=0.6, color=colores[k])
+    ejes[0].set_yticks(range(len(orden)), [f"Hablante {k + 1}" for k in range(len(orden))])
+    ejes[0].invert_yaxis()
+    ejes[0].set_title("Turnos de referencia", fontsize=11)
+    tope = 1.05 * float(max(np.max(np.abs(limpio)), np.max(np.abs(ruidoso))))
+    paso = fs // 100  # envolvente mínima y máxima cada 10 ms
+    for ax, x, titulo in ((ejes[1], limpio, "Señal limpia"),
+                          (ejes[2], ruidoso, f"Con ruido {ruido_es} a {elegida['snr_db']:.1f} dB".replace(".", ","))):
+        bloques = x[: len(x) // paso * paso].reshape(-1, paso)
+        t = (np.arange(len(bloques)) + 0.5) * paso / fs
+        for s in elegida["segments"]:
+            ax.axvspan(s["start_s"], s["end_s"], color=colores[orden.index(s["speaker_id"])], alpha=0.15, lw=0)
+        ax.fill_between(t, bloques.min(1), bloques.max(1), color="#404040", lw=0)
+        ax.set_ylim(-tope, tope)
+        ax.set_ylabel("Amplitud")
+        ax.set_title(titulo, fontsize=11)
+    f, t, z = signal.stft(ruidoso, fs, window="hann", nperseg=N_FFT, noverlap=N_FFT - HOP)
+    db = 20 * np.log10(np.abs(z) + 1e-8)
+    imagen = ejes[3].pcolormesh(t, f / 1000, db, vmin=db.max() - 80, vmax=db.max(), cmap="magma",
+                                shading="auto", rasterized=True)
+    ejes[3].set_ylabel("Frecuencia [kHz]")
+    ejes[3].set_xlabel("Tiempo [s]")
+    ejes[3].set_title("STFT de la señal con ruido (Hann 512, salto 128)", fontsize=11)
+    fig.colorbar(imagen, ax=ejes, location="bottom", shrink=0.6, label="Magnitud [dB]")
+    guardar(fig, "fig_07_conversacion_prueba")
+    resumen["conversacion_figura"] = {
+        "recording_id": elegida["recording_id"], "hablantes": elegida["speaker_count"],
+        "turnos": len(elegida["segments"]), "duracion_s": round(elegida["duration_s"], 2),
+        "snr_db": round(elegida["snr_db"], 3), "snr_realizada_db": round(elegida["realized_snr_db"], 6),
+        "ruido": elegida["noise_category"], "noise_id": elegida["noise_id"], "ganancia": elegida["gain"],
+        "fuentes": [s["source_utt_id"] for s in elegida["segments"]]}
+    traza["datos_smoke"] = resumen
+
+
+# ------------------------------------------- modelos entrenados, experimentos y figuras 8-9
+RAMAS = {"raw": "Sin mejora", "classical": "Clásica", "dae": "Autoencoder"}
+COLOR_RAMA = {"raw": GRIS, "classical": NARANJA, "dae": AZUL}
+RUIDOS_E1 = {"white": "Ruido blanco", "hum": "Zumbido de 60 Hz", "environment": "Impulsivo (prueba)"}
+
+
+def leer_csv(path):
+    import csv
+
+    path = Path(path)
+    if not path.exists() or not path.read_text(encoding="utf-8").strip().strip('"'):
+        return []
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def numero(valor):
+    """Celda de CSV -> float, o None si está vacía o no es un número."""
+    try:
+        x = float(valor)
+    except (TypeError, ValueError):
+        return None
+    return None if np.isnan(x) else x
+
+
+def verdad(valor):
+    return str(valor).strip().lower() in ("true", "1")
+
+
+def a_clon(ruta, clon):
+    """Ruta Linux del clon de WSL (absoluta o relativa a su raíz) -> la misma ruta vista desde aquí."""
+    ruta = str(ruta)
+    if "/NoiseASR/" in ruta:
+        return Path(clon) / ruta.split("/NoiseASR/", 1)[1]
+    return Path(ruta) if ruta.startswith("/") else Path(clon) / ruta  # run_demo imprime rutas relativas
+
+
+def wer_kaldi(texto):
+    """Línea de Kaldi «%WER 18,7 [ 3776 / 20138, 412 ins, 538 del, 2826 sub ] .../wer_14_0.0»."""
+    import re
+
+    m = re.match(r"%WER\s+([\d.]+)\s+\[\s*(\d+)\s*/\s*(\d+),\s*(\d+)\s+ins,\s*(\d+)\s+del,\s*(\d+)\s+sub\s*\]\s*(\S*)",
+                 texto.strip())
+    if not m:
+        return None
+    fila = {"wer": float(m[1]) / 100, "errores": int(m[2]), "palabras": int(m[3]), "ins": int(m[4]),
+            "del": int(m[5]), "sub": int(m[6]), "archivo": m[7]}
+    escala = re.search(r"wer_(\d+)_([\d.]+)$", m[7])
+    if escala:
+        fila.update(peso_lm=int(escala[1]), penalizacion=float(escala[2]))
+    return fila
+
+
+def entrenamiento(traza, clon):
+    art = Path(clon) / "artifacts" / "smoke"
+    leer = lambda p: json.loads(p.read_text(encoding="utf-8"))  # noqa: E731
+    dae, hab = leer_csv(art / "dae" / "history.csv"), leer_csv(art / "speaker" / "history.csv")
+    if not dae or not hab:
+        print("Sin historiales de entrenamiento en", art)
+        return
+    cal = leer(art / "speaker" / "calibration.json")
+    mejor_dae = min(dae, key=lambda f: float(f["selection_score"]))
+    mejor_hab = min(hab, key=lambda f: float(f["selection_score"]))
+    man_dae, man_hab = leer(art / "dae" / "training_manifest.json"), leer(art / "speaker" / "training_manifest.json")
+    elegido = next(s for s in cal["scores"] if abs(s["threshold"] - cal["threshold"]) < 1e-9)
+    modelos = {
+        "dae": {"epocas": len(dae), "epocas_max": man_dae["config"]["dae"]["epochs"],
+                "mejor_epoca": int(mejor_dae["epoch"]) + 1, "val_loss": float(mejor_dae["val_loss"]),
+                "snr_entrada_db": numero(mejor_dae["validation_snr_input_db"]),
+                "snr_salida_db": numero(mejor_dae["validation_snr_output_db"]),
+                "segundos_por_epoca": round(float(np.mean([float(f["wall_s"]) for f in dae])), 1),
+                "snr_salida_por_epoca": [round(numero(f["validation_snr_output_db"]), 3) for f in dae],
+                "max_steps": man_dae.get("max_steps"), "enunciados": len(man_dae["training_source_ids"])},
+        "speaker": {"epocas": len(hab), "epocas_max": man_hab["config"]["speaker"]["epochs"],
+                    "paciencia": man_hab["config"]["speaker"]["patience"],
+                    "mejor_epoca": int(mejor_hab["epoch"]) + 1, "eer": float(mejor_hab["selection_score"]),
+                    "max_steps": man_hab.get("max_steps"), "hablantes": len(man_hab.get("classes") or [])},
+        "agrupamiento": {"umbral": round(cal["threshold"], 3), "der_dev": elegido["der"],
+                         "error_conteo_dev": elegido["count_mae"], "seleccion": cal["selection"],
+                         "rejilla": [[round(s["threshold"], 3), s["der"], s["count_mae"]] for s in cal["scores"]],
+                         "ajustado_con_prueba": cal.get("test_tuned")},
+    }
+    decode = Path(clon) / "runtime" / "kaldi" / "smoke" / "exp" / "tri1" / "decode_dev"
+    if (art / "asr" / "metadata.json").exists():
+        meta = leer(art / "asr" / "metadata.json")
+        asr = {"kaldi_commit": meta["kaldi_commit"], "decode": meta["decode"], "hojas": 2000, "gaussianas": 10000}
+        def leer_wer(archivo):
+            linea = next((x for x in archivo.read_text(encoding="utf-8").splitlines() if x.startswith("%WER")), "")
+            return wer_kaldi(f"{linea} {archivo.name}") if linea else None
+
+        mejor = decode / "scoring_kaldi" / "best_wer"
+        if mejor.exists():
+            asr["mejor_dev"] = wer_kaldi(mejor.read_text(encoding="utf-8"))
+        else:  # local/score.sh de mini_librispeech deja un wer_<peso LM>_<penalización> por combinación
+            filas = [f for f in map(leer_wer, sorted(decode.glob("wer_*_*"))) if f]
+            if filas:
+                asr["mejor_dev"] = min(filas, key=lambda f: f["wer"])
+                asr["rejilla_dev"] = len(filas)
+        defecto = decode / f"wer_{int(meta['decode']['lm_weight'])}_{meta['decode']['word_insertion_penalty']:.1f}"
+        if defecto.exists():
+            asr["defecto_dev"] = leer_wer(defecto)
+        modelos["asr"] = asr
+    if (art / "validated.json").exists():
+        val = leer(art / "validated.json")
+        modelos["validacion"] = {"grabacion": val.get("reference_provenance"),
+                                 "ramas": {k: {m: v.get(m) for m in ("wer", "der", "count_error")}
+                                           for k, v in val["scores"].items()}}
+    traza["modelos"] = modelos
+
+    fig, ejes = plt.subplots(2, 2, figsize=(6.8, 5.6), layout="constrained")
+    ep = [int(f["epoch"]) + 1 for f in dae]
+    ax = ejes[0, 0]
+    ax.plot(ep, [float(f["train_loss"]) for f in dae], color=AZUL, label="Entrenamiento")
+    ax.plot(ep, [float(f["val_loss"]) for f in dae], color=VERDE, label="Desarrollo")
+    ax.set(title="Autoencoder: pérdida L1", xlabel="Época", ylabel="Pérdida")
+    ax.legend(fontsize=9, frameon=False)
+    ax = ejes[0, 1]
+    ax.plot(ep, [numero(f["validation_snr_output_db"]) for f in dae], "o-", ms=3, color=AZUL, label="Salida")
+    ax.axhline(numero(dae[0]["validation_snr_input_db"]), color=GRIS, ls="--", label="Entrada")
+    ax.set(title="Autoencoder: SNR en desarrollo", xlabel="Época", ylabel="SNR [dB]")
+    ax.legend(fontsize=9, frameon=False)
+    ax = ejes[1, 0]
+    ax.plot([int(f["epoch"]) + 1 for f in hab], [100 * float(f["selection_score"]) for f in hab], "o-", ms=3,
+            color=NARANJA)
+    ax.set(title="Hablante: EER en desarrollo", xlabel="Época", ylabel="EER [%]")
+    ax = ejes[1, 1]
+    um = [s[0] for s in modelos["agrupamiento"]["rejilla"]]
+    ax.plot(um, [100 * s[1] for s in modelos["agrupamiento"]["rejilla"]], "o-", ms=3, color=ROJO, label="DER")
+    ax.axvline(modelos["agrupamiento"]["umbral"], color=GRIS, ls=":")
+    ax.set(title="Umbral de agrupamiento", xlabel="Umbral τ", ylabel="DER [%]")
+    ax2 = ax.twinx()
+    ax2.plot(um, [s[2] for s in modelos["agrupamiento"]["rejilla"]], "s--", ms=3, color=VERDE, label="Error de conteo")
+    ax2.set_ylabel("Error de conteo")
+    ax.legend(handles=ax.get_lines()[:1] + ax2.get_lines(), fontsize=9, frameon=False, loc="upper right")
+    guardar(fig, "fig_08_entrenamiento")
+
+
+def corridas(clon):
+    """Corridas del benchmark con reporte escrito (completas, o rehechas como parciales)."""
+    base = Path(clon) / "results"
+    salida = []
+    for run in sorted(p for p in base.iterdir() if p.is_dir()) if base.exists() else []:
+        if not (run / "aggregate.csv").exists():
+            continue
+        salida.append({"run": run.name, "ruta": run, "agregado": leer_csv(run / "aggregate.csv"),
+                       "filas": leer_csv(run / "per_recording.csv"),
+                       "fallas": json.loads((run / "failures.json").read_text(encoding="utf-8")),
+                       "parcial": (run / "PARTIAL").exists(), "e5": (run / "theoretical_capacity.csv").exists()})
+    return salida
+
+
+def experimentos(traza, clon):
+    runs = corridas(clon)
+    resumen = {}
+    for exp in ("E0", "E1", "E3"):
+        candidatas = [r for r in runs if any(f.get("experiment_id") == exp for f in r["filas"])]
+        if not candidatas:
+            continue
+        # La corrida con más filas del experimento; a igualdad, la completa y luego la más reciente.
+        r = max(candidatas, key=lambda r: (sum(f.get("experiment_id") == exp for f in r["filas"]),
+                                           not r["parcial"], r["run"]))
+        filas = [f for f in r["filas"] if f.get("experiment_id") == exp]
+        fallas = [x for x in r["fallas"] if x.get("experiment_id") == exp]
+        codigos = {}
+        for x in fallas:
+            e = x.get("error")
+            codigo = e.get("code") if isinstance(e, dict) else str(e).split(":")[0]
+            codigos[codigo] = codigos.get(codigo, 0) + 1
+        agregado = []
+        for a in r["agregado"]:
+            if a.get("experiment_id") != exp:
+                continue
+            fila = {"condicion": a["condition"], "referencia": verdad(a["oracle_turns"]), "rama": a["branch"],
+                    "grabaciones": int(float(a["recordings"])), "wer": numero(a["wer"]), "der": numero(a["der"]),
+                    "palabras": numero(a["wer_N"]), "segundos_ref": numero(a["der_ref_seconds"]),
+                    "error_conteo": numero(a["count_mae"]), "conteo_exacto": numero(a["count_exact"]),
+                    "rtf": numero(a["mean_rtf"]), "snr_salida_db": numero(a["mean_snr_out"])}
+            if exp == "E1":
+                ruido, snr = a["condition"].rsplit("_", 1)
+                fila.update(ruido=ruido, snr_db=float(snr.removesuffix("dB")))
+            if exp == "E3":
+                fs, bits, ruido = a["condition"].split("_")
+                fila.update(fs=int(fs.removesuffix("Hz")), bits=int(bits.removesuffix("bit")),
+                            snr_db=None if ruido == "None" else float(ruido))
+            agregado.append(fila)
+        resumen[exp] = {"run": r["run"], "parcial": r["parcial"], "filas": len(filas),
+                        "grabaciones": len({f["recording_id"] for f in filas}),
+                        "completas": sum(f.get("status") == "completed" for f in filas),
+                        "fallas": len(fallas), "codigos_falla": codigos, "agregado": agregado}
+        if exp in ("E1", "E3"):
+            # Partes de la DER y conteo de hablantes por condición y rama (turnos predichos).
+            partes = {}
+            for f in filas:
+                if f.get("status") != "completed" or verdad(f["oracle_turns"]):
+                    continue
+                p = partes.setdefault(f"{f['condition']}|{f['branch']}", dict.fromkeys(
+                    ("omitida", "falsa_alarma", "confusion", "voz_s", "audio_s", "hablantes_pred", "hablantes_ref"),
+                    0.0))
+                for clave, campo in (("omitida", "der_miss"), ("falsa_alarma", "der_fa"), ("confusion", "der_conf"),
+                                     ("voz_s", "der_ref_seconds"), ("audio_s", "duration"),
+                                     ("hablantes_pred", "pred_speaker_count"), ("hablantes_ref", "ref_speaker_count")):
+                    p[clave] += numero(f.get(campo)) or 0.0
+            resumen[exp]["der_partes"] = {k: {c: round(v, 3) for c, v in p.items()} for k, p in partes.items()}
+        if exp == "E0":
+            # cpWER no está en aggregate.csv: promedio por grabación desde per_recording.csv.
+            cp = {}
+            for f in filas:
+                if f.get("status") == "completed" and numero(f.get("cpwer")) is not None:
+                    cp.setdefault(f"{f['branch']}|{verdad(f['oracle_turns'])}", []).append(numero(f["cpwer"]))
+            resumen[exp]["cpwer_medio"] = {k: float(np.mean(v)) for k, v in cp.items()}
+            ic = r["ruta"] / "paired_confidence_intervals.json"
+            if ic.exists():
+                intervalos = json.loads(ic.read_text(encoding="utf-8"))
+                # Claves como "('E0', 'clean', False)" (o np.False_ con NumPy 2).
+                resumen[exp]["raw_menos_dae"] = {
+                    str("True" in clave): valor for clave, valor in intervalos.items()
+                    if "'E0'" in clave and "'clean'" in clave}
+    e5 = [r["run"] for r in runs if r["e5"]]
+    if e5:
+        resumen["E5"] = {"run": e5[-1]}
+    traza["experimentos"] = resumen
+    if "E1" in resumen:
+        figura_e1(resumen["E1"])
+
+
+def figura_e1(e1):
+    pred = [a for a in e1["agregado"] if not a["referencia"]]
+    fig, ejes = plt.subplots(2, 3, figsize=(7.2, 5.2), sharex=True, sharey="row", layout="constrained")
+    for col, (ruido, titulo) in enumerate(RUIDOS_E1.items()):
+        for fila_ax, (metrica, nombre) in enumerate((("wer", "WER [%]"), ("der", "DER [%]"))):
+            ax = ejes[fila_ax, col]
+            for rama, etiqueta in RAMAS.items():
+                puntos = sorted((a["snr_db"], 100 * a[metrica]) for a in pred
+                                if a["ruido"] == ruido and a["rama"] == rama and a[metrica] is not None)
+                if puntos:
+                    ax.plot(*zip(*puntos), "o-", ms=3.5, color=COLOR_RAMA[rama], label=etiqueta)
+            ax.grid(alpha=0.35)
+            if fila_ax == 0:
+                ax.set_title(titulo, fontsize=10.5)
+            if col == 0:
+                ax.set_ylabel(nombre)
+            if fila_ax == 1:
+                ax.set_xlabel("SNR acústica [dB]")
+                ax.set_xticks([-10, 0, 10, 20, 30])
+    ejes[0, 0].legend(fontsize=8.5, frameon=False)
+    guardar(fig, "fig_09_ruido_e1")
+
+
+def audio_largo(traza, clon):
+    log = Path(clon) / "logs" / "tarde_largo_290s.log"
+    if not log.exists():
+        return
+    texto = log.read_text(encoding="utf-8", errors="replace")
+    import re
+
+    ruta = re.search(r"Actual result: (\S+) \((\w+)\)", texto)
+    segundos = re.search(r"segundos=(\d+)", texto)
+    info = {"estado": ruta[2] if ruta else "sin resultado", "segundos_totales": int(segundos[1]) if segundos else None}
+    if ruta and a_clon(ruta[1], clon).exists():
+        res = json.loads(a_clon(ruta[1], clon).read_text(encoding="utf-8"))
+        info["duracion_s"] = res["input"]["duration_s"]
+        info["ramas"] = {k: {"estado": b["status"], "segundos": b["metrics"].get("processing_s"),
+                             "rtf": b["metrics"].get("rtf"), "hablantes": b.get("speaker_count"),
+                             "error": (b.get("error") or {}).get("code")} for k, b in res["branches"].items()}
+    traza["audio_largo"] = info
+
+
+def modelos_y_resultados(traza, clon):
+    entrenamiento(traza, clon)
+    experimentos(traza, clon)
+    audio_largo(traza, clon)
+
+
 def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--datos", default=os.environ.get("NOISEASR_DATOS"),
+                     help="Carpeta data/ del clon que preparó el perfil smoke (p. ej. \\\\wsl.localhost\\...)")
+    cli.add_argument("--commit-datos", default=None, help="Commit con el que se prepararon esos datos")
+    cli.add_argument("--clon", default=None,
+                     help="Raíz del clon con artifacts/, results/ y logs/; por defecto, la carpeta que contiene --datos")
+    args = cli.parse_args()
     traza = {"generado": datetime.now().isoformat(timespec="seconds")}
     commit = subprocess.run(["git", "-C", str(RAIZ), "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True).stdout.strip()
@@ -349,6 +730,13 @@ def main():
     stft_triplete(traza)
     pcm(traza)
     capacidad_fig(traza)
+    if args.datos:
+        datos_reales(traza, args.datos, args.commit_datos)
+    else:
+        print("Sin --datos: no se resume ni dibuja la voz real del perfil smoke")
+    clon = args.clon or (str(Path(args.datos).parent) if args.datos else None)
+    if clon:
+        modelos_y_resultados(traza, clon)
     s = senal_armonica()
     traza["senal_armonica_estadisticas"] = {k: round(v, 6) for k, v in signal_statistics(s).items()}
     TRAZA.parent.mkdir(parents=True, exist_ok=True)

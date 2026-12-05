@@ -38,9 +38,52 @@ The next native dependency installation was NOT executed: automatic approval rev
 
 ## Documentation check — 28 November 2026
 
-Fresh clone at `4c861fc`, branch `docs/readme-preinforme`, Windows 11 host with about 1 GB free memory.
+Fresh clone at `4c861fc`, branch `docs/readme-preinforme`, Windows 10 Home host (build 19045; this line first said Windows 11, corrected 29 November) with about 1 GB free memory.
 
 * `speechlab/data/` is absent from Git. `git check-ignore -v speechlab/data/x.py` reports `.gitignore:7:data/`: the unanchored rule meant for the corpus folder also hides this source package. Eighteen tracked Python files import `speechlab.data` (API, pipeline, benchmark, training, scripts, one unit test and the integration test; `git grep -l "speechlab\.data" -- "*.py"`). `python -c "import speechlab.data"` fails with `ModuleNotFoundError`.
 * Read-only search for an original copy found nothing: `C:\Users\Asus ROG\Downloads` (depth 4) and WSL `Ubuntu-24.04` under `~`, `/opt`, `/srv` (depth 7) contain no `speechlab/data` directory or `manifests.py`. `~/.cache/speechlab-runtime` does not exist in that WSL. DECISIONS.md describes the original environment as Ubuntu 26.04, so the copy is likely on the machine where the code was written.
 * `scripts.health` and the unit tests were NOT run here: the Windows Python 3.14 has no PyTorch, this WSL has no project environment, and memory was critically low. The 40-pass record above remains from the original environment.
 * Synthetic DSP controls for the pre-report ran with Windows Python 3.14.3, NumPy 2.5.4, SciPy 1.18.1 (`docs/informe/generar_figuras_preinforme.py`). They call `speechlab.audio` noise, filter, PCM and information functions on generated signals; the realized-SNR error was at most 5.3e-7 dB over 20 target/noise pairs. Values are in `docs/informe/trazabilidad.json`. These are not ASR or diarization results.
+
+## F1 and F2 check — 29 November 2026, evening
+
+* `speechlab/data` rewritten from its consumers' contracts (DECISIONS.md, decision 14); the `.gitignore` rule is now `/data/`. `git check-ignore -v speechlab/data/manifests.py` prints nothing and `git check-ignore -v data/raw/x` prints `.gitignore:7:/data/`.
+* WSL Ubuntu 24.04 clone `~/NoiseASR` at `76beb6d`, Python 3.11.18, torch 2.15.0+cpu: `python -m scripts.health` exits 0 and reports every model bundle and the Kaldi binaries as missing; `python -m pytest -q -m 'not integration'` gives **48 passed, 1 deselected in 23.72 s** (the 40 earlier tests plus 8 new ones in `tests/unit/test_data.py`); `ruff check app speechlab scripts experiments tests` passes.
+* The Kaldi build was started at the pinned commit `e02e35f0254bb033fab73d1df99fc34123e31d56` (OpenFst 1.8.4 compiling) and stopped on purpose after about 25 minutes to free host memory; `bash scripts/setup_kaldi.sh` resumes it.
+* No model has been trained and no WER, DER or speaker-count result exists.
+
+## F4 smoke data and pre-report — 29 November 2026, night
+
+* Smoke data prepared in the WSL clone `~/NoiseASR` at `76beb6d` with `python -m scripts.download_data --profile smoke --datasets librispeech lm`, `python -m scripts.prepare_data --profile smoke --noise-source generated` and `python -m scripts.generate_conversations --profile smoke`. Logs are in `~/NoiseASR/logs/` (not in Git).
+* `train-clean-5.tar.gz` (332 954 390 B) and `dev-clean-2.tar.gz` (126 046 265 B) were fetched with curl from www.openslr.org (about 1.15 MB/s; the other mirrors gave 0.07 and 0.5 MB/s) and then passed the publisher MD5 in `scripts.download_data`. The vocabulary, lexicon and `3-gram.pruned.3e-7.arpa.gz` have no publisher checksum; their local SHA-256 is in `data/download_manifest.json`.
+* `data/manifests/smoke/audit.json`: train 1427 utterances / 26 speakers / 4.989 h, dev 1089 / 26 / 2.036 h, test 92 / 2 / 0.321 h; noise 6 / 6 / 2 generated files (train and dev hum, pink, white; test impulsive). The cross-split audit over `sha256`, `utt_id`, `speaker_id` and `recording_id` (noise: `sha256`, `noise_id`) passed, with 0 duplicate audio in every split. These counts equal the 25 November record above, although `speechlab/data` was rewritten.
+* Ten conversations per split. Test: 1–2 speakers, 3–5 turns, 41.5–59.8 s, SNR 6.5–16.5 dB, impulsive noise. Dev: 1–6 speakers, 3–11 turns, 31.0–65.8 s. Train: 1–6 speakers, 3–6 turns, 44.7–78.2 s. Largest realized-SNR error over the 30 conversations: 4.9e-7 dB. `syn_test_0009` needed a common gain of 0.689 and still met its SNR.
+* `docs/informe/generar_figuras_preinforme.py --datos <WSL data/> --commit-datos 76beb6d` ran on Windows Python 3.14.3 at commit `f947b16` and wrote `datos_smoke` to `docs/informe/trazabilidad.json`. The script now records the common gain of the 20 synthetic SNR pairs: it was below 1 in 9 pairs (minimum 0.091). The 28 November pre-report said the gain was 1 in all cases; that sentence was wrong and is corrected in the 29 November version. The realized-SNR error stays at 5.3e-7 dB.
+* The test run above is stored in `docs/informe/pruebas.json` for the pre-report. The Word pre-report was rebuilt with the instructor's structure (43 pages, 26 tables, 7 figures, 72 equations; every cross-reference resolved in the second build pass).
+* Still no trained model and no WER, DER or speaker-count result. Kaldi and training are scheduled for an unattended night run.
+
+## Night run — 30 November 2026
+
+* `wsl-setup/noche.sh` (outside Git) ran in tmux in the WSL clone `~/NoiseASR` at `76beb6d`, from 00:47 to 02:02. `logs/noche_resumen.txt`: `kaldi_build` exit 2 at 01:16; `dae_train` exit 0 at 01:54; `speaker_train` exit 0 at 02:00; `tune_diarization` exit 0 at 02:01; `validate` exit 1 with `MODEL_NOT_READY`, because the ASR bundle and the Kaldi binaries are missing. No integration test or benchmark ran. `KALDI_BUILD_JOBS` was 2, because `~/noiseasr-env.sh` sets it before `noche.sh` does.
+* Kaldi stopped in `src/matrix` (`kaldi-vector.o`, `kaldi-matrix.o`): `too few arguments to function 'void stptri_(...)'` against `/usr/include/lapack.h` from liblapacke-dev 3.12.0. See decision 15.
+* DAE (`artifacts/smoke/dae/`, not in Git): 40 epochs, the configured maximum, about 90 s each on CPU. Best validation loss 0.03874 at epoch 36, saved as `inference.pt`. On the 3 fixed dev mixtures at 5 dB that `dae_diagnostics` scores, the mean SNR went from 5.00 to 12.20 dB at that epoch; the saved example `1272-135031-0000` went to 13.27 dB.
+* Speaker model (`artifacts/smoke/speaker/`): 13 epochs, stopped by patience. Best dev EER on unseen dev speakers 0.2266 at epoch 7.
+* `scripts.tune_diarization` on the 10 dev conversations: chosen threshold 0.60, dev DER 0.341, speaker-count MAE 1.6. The grid is 0.15–0.60 in steps of 0.05, so the chosen value sits at its upper edge.
+* Fix check at `7f82b72` (branch `fase-3-kaldi`), 07:20–07:22: `bash scripts/setup_kaldi.sh --configure-only` exit 0; then `make -C src/matrix kaldi-vector.o kaldi-matrix.o` exit 0 (peak 300 MB, 13.6 s). The full Kaldi build, ASR training and benchmarks have not run yet. These are dev-set and training diagnostics, not test results: there is still no WER, DER or speaker count on test.
+
+## Day run — 30 November 2026
+
+Runs on the WSL clone `~/NoiseASR`; logs, `artifacts/` and `results/` stay outside Git.
+
+* Kaldi: `bash scripts/setup_kaldi.sh` at `5707075` finished in 43 min with 2 jobs (07:31–08:14, `logs/dia_kaldi_build.log`). `gmm-latgen-faster`, `compute-mfcc-feats`, `lattice-best-path` and `arpa2fst` exist (checked again at 22:05).
+* ASR, first try: `scripts/train_asr.sh` stopped after 20 s; `utils/prepare_lang.sh` found no `fstcompile` (decision 16a, fixed in `065df18`). Second try (11:21–12:15): MFCC, monophone, tri1 with 2000 leaves and 10 000 Gaussians, graph and dev decoding all finished. Then `scripts/bundle_asr.py` failed on the relative path `artifacts/kaldi_version.txt`, because `train_asr.sh` runs it from `runtime/kaldi/smoke` (fixed in `95c791f`). Only the bundle step was rerun; decoding was not repeated.
+* ASR on dev-clean-2, reference segmentation: WER 30.66 % [6174 / 20138, 684 ins, 785 del, 4705 sub] with LM weight 10 and penalty 0, the settings the pipeline uses. The best of the 33 scored combinations is 28.29 % (`wer_13_0.0`); it was not adopted.
+* `python -m scripts.validate_models --profile smoke` exit 0 (12:18–12:19) on `syn_test_0000`; it wrote `artifacts/smoke/validated.json`. `python -m pytest -q -p no:cacheprovider -m integration`: 1 passed, 51 deselected in 47.27 s. `python -m scripts.health` exit 0, with dae, speaker and asr ready and the optional LLM disabled. `ruff check scripts/bundle_asr.py` passes.
+* Benchmark at `95c791f`, one BLAS/OpenMP thread per lane (`wsl-setup/tarde.sh`, outside Git):
+  * E0 pilot, 1 recording: `results/20261130_122027_842fdb`, 6 rows, 0 failures.
+  * E0 + E5: `results/20261130_122149_912f0a`, 10 recordings, 60 rows, 0 failures, 15 min. WER with predicted turns: raw 20.6 %, classical 29.8 %, DAE 22.2 % (1379 reference words); with oracle turns 19.7 %, 32.8 %, 21.4 %. DER with predicted turns 24.6 %, 24.1 %, 21.0 %. Paired raw − DAE WER difference −1.6 points, 95 % interval [−4.7, 1.3] over 10 pairs and 1000 replicates: not conclusive.
+  * E1: `results/20261130_122149_61a8ac`, 3 recordings × 21 conditions, predicted turns only, 189 rows, 0 failures, about 2 h. Summed WER: raw 64.2 %, classical 69.2 %, DAE 58.8 %.
+  * E3: `results/20261130_123646_d1185f`, 3 recordings × 18 conditions, predicted turns only, 162 rows, 0 failures, 2 h 09 min. Without noise, raw WER 19.3 % at 16 kHz/16 bit, 55.1 % at 8 kHz/8 bit and 95.0 % at 4 kHz/4 bit.
+* Long input: the first 290 s of the 10 noisy test conversations, joined in manifest order (`runtime/largo/largo_290s.wav`), went through `python -m scripts.run_demo` with all three branches. It completed in 975 s with no `PROCESS_TIMEOUT` under the new decode limit (decision 16b); RTF 1.15 raw, 1.27 classical, 0.92 DAE. Every branch counted 1 speaker, but those 290 s hold 2 reference speakers (`librispeech:1970` and `librispeech:3947`). The file has no reference transcript, so no WER or DER was scored.
+* The automatic monitor loop stopped by itself at 16:07 after consecutive failed wakes, so the report was rebuilt at 22:20: figures and `docs/informe/trazabilidad.json` at `a73aa3b`, and the Word in `1782c63` (54 pages as PDF; the PDF stays outside Git), with every cross-reference resolved. The figure script fix in `a73aa3b` reads the relative `result.json` path that `run_demo` prints.
+* Not done: microphone demo with the trained models, presentation or video, merge to `main` (0 pull requests on GitHub at 22:04), E1 and E3 with 10 recordings or oracle turns, MUSAN, final profile, E2, E4, E6, E8.

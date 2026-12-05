@@ -1,0 +1,25 @@
+{
+  "fecha": "2026-11-30",
+  "entorno": "WSL Ubuntu 24.04, Python 3.11.18, torch 2.15.0+cpu, clon ~/NoiseASR",
+  "commit": "adc63bc fix(asr,benchmark): limite de decodificacion segun la duracion y filas guardadas al avanzar",
+  "comando": "python -m pytest -q -m 'not integration'",
+  "resumen": "51 passed, 1 deselected, 1 warning in 24.38s",
+  "conteo": "python -m pytest --collect-only -q -m 'not integration'",
+  "lint": "python -m ruff check app speechlab scripts experiments tests: All checks passed!",
+  "health": "python -m scripts.health el 30 de noviembre: exit 0; dae, speaker y asr listos; el resumen opcional con LLM sigue desactivado",
+  "health_texto": "scripts.health terminó con código 0 y, ya con los modelos, marca como listos el autoencoder, el modelo de hablante y el ASR; solo el resumen opcional con un modelo de lenguaje grande sigue desactivado.",
+  "integracion": {
+    "fecha": "2026-11-30",
+    "comando": "python -m pytest -q -p no:cacheprovider -m integration",
+    "resumen": "1 passed, 51 deselected, 1 warning in 47.27s"
+  },
+  "por_archivo": [
+    ["tests/unit/test_dsp.py", 19, "STFT de ida y vuelta, máscara de relleno, SNR objetivo por tipo de ruido, energía cero, semilla del zumbido, filtros, PCM exacto, información, canal y anti-aliasing, Viterbi frente a búsqueda exhaustiva y verosimilitud GMM"],
+    ["tests/unit/test_models.py", 7, "Autoencoder (forma, gradientes, Adam, checkpoint y longitud exacta), modelo de hablante (características, norma, máscara y sobreajuste), agrupamiento, silencio y una sola ventana"],
+    ["tests/unit/test_data.py", 8, "JSONL y JSON atómico, auditoría de fugas, LibriSpeech y formato Kaldi, audio sin transcripción, MUSAN, conversaciones y AMI"],
+    ["tests/unit/test_metrics_data.py", 6, "WER, cpWER, DER, fuga entre particiones, configuración solo con Adam y extracción segura de archivos"],
+    ["tests/unit/test_audio_api.py", 6, "WAV y WebM reales con límites, salud y validación de entrada, worker con silencio y privacidad, aviso de modelos faltantes, defensa XSS y audio no finito"],
+    ["tests/unit/test_storage.py", 2, "Cola de trabajos (reclamo, recuperación, borrado y límite) y limpieza con revisiones de referencia"],
+    ["tests/unit/test_runs.py", 3, "Límite de decodificación según la duración del audio, filas del benchmark guardadas al avanzar y reporte rehecho de una corrida detenida"]
+  ]
+}

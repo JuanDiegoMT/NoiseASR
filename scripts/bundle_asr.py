@@ -4,6 +4,9 @@ from pathlib import Path
 
 from speechlab.data.manifests import atomic_json, sha256
 
+# scripts/train_asr.sh runs this from the Kaldi work directory, so resolve repository paths from here.
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -11,9 +14,9 @@ def main():
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--bundle", type=Path, required=True)
     a = p.parse_args()
-    commit = Path("artifacts/kaldi_version.txt").read_text().strip()
+    commit = (ROOT / "artifacts/kaldi_version.txt").read_text().strip()
     versions = {path.name: sha256(path) for path in a.bundle.iterdir() if path.is_file()}
-    data = Path("data/manifests") / a.profile
+    data = ROOT / "data/manifests" / a.profile
     metadata = {
         "profile": a.profile,
         "kaldi_commit": commit,
