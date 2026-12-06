@@ -1,0 +1,134 @@
+{
+  "espectrograma": {
+    "run": "20261206_003353_dbd9b4",
+    "condicion": "white_10dB",
+    "grabacion": "syn_test_0000",
+    "desde_s": 0.0,
+    "hasta_s": 6.0,
+    "ruido_texto": "ruido blanco a 10 dB",
+    "archivos": {
+      "limpia": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261206_003353_dbd9b4\\audio\\E1\\white_10dB\\syn_test_0000\\clean_reference.wav",
+      "ruido": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261206_003353_dbd9b4\\audio\\E1\\white_10dB\\syn_test_0000\\condition.wav",
+      "dae": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261206_003353_dbd9b4\\audio\\E1\\white_10dB\\syn_test_0000\\predicted\\dae.wav",
+      "classical": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261206_003353_dbd9b4\\audio\\E1\\white_10dB\\syn_test_0000\\predicted\\classical.wav"
+    },
+    "snr_db": {
+      "ruido": 10.0,
+      "classical": 13.32,
+      "dae": 14.65
+    },
+    "wer_grabacion": {
+      "raw": 0.8805970149253731,
+      "classical": 0.8805970149253731,
+      "dae": 0.7089552238805971
+    },
+    "vmin_db": -100,
+    "vmax_db": -20,
+    "nota": "SNR frente a clean_reference.wav de la grabación completa; WER de per_recording.csv"
+  },
+  "prueba_api": {
+    "registro": "logs/prueba_api_20261205_161600.json",
+    "fallas": [],
+    "conversacion": {
+      "id": "syn_test_0001",
+      "duracion_s": 48.250625,
+      "hablantes": 2,
+      "palabras_ref": 144
+    },
+    "rechazos": [
+      {
+        "caso": "formato no admitido",
+        "http": 415,
+        "codigo": "UNSUPPORTED_FORMAT"
+      },
+      {
+        "caso": "nombre con ruta",
+        "http": 422,
+        "codigo": "INVALID_FILENAME"
+      },
+      {
+        "caso": "ajustes inválidos",
+        "http": 422,
+        "codigo": "INVALID_SETTINGS"
+      },
+      {
+        "caso": "otro origen",
+        "http": 403,
+        "codigo": "ORIGIN_REJECTED"
+      },
+      {
+        "caso": "audio de 0,5 s",
+        "http": 422,
+        "codigo": "INVALID_DURATION"
+      },
+      {
+        "caso": "audio de 301 s",
+        "http": 422,
+        "codigo": "INVALID_DURATION"
+      },
+      {
+        "caso": "archivo de más de 50 MiB",
+        "http": 413,
+        "codigo": "UPLOAD_TOO_LARGE"
+      }
+    ],
+    "trabajos": {
+      "wav_comparar": {
+        "estado": "completed",
+        "segundos": 42.0,
+        "codec": "pcm_s16le",
+        "wer": {
+          "raw": 0.1458,
+          "classical": 0.2153,
+          "dae": 0.0972
+        },
+        "hablantes": {
+          "raw": 2,
+          "classical": 1,
+          "dae": 2
+        }
+      },
+      "webm_microfono": {
+        "estado": "completed",
+        "segundos": 45.0,
+        "codec": "opus",
+        "wer": {
+          "raw": 0.1667,
+          "classical": 0.2708,
+          "dae": 0.0972
+        },
+        "hablantes": {
+          "raw": 2,
+          "classical": 1,
+          "dae": 2
+        }
+      },
+      "mp3_raw": {
+        "estado": "completed",
+        "segundos": 12.0,
+        "codec": "mp3",
+        "wer": {
+          "raw": 0.1597
+        },
+        "hablantes": {
+          "raw": 3
+        }
+      },
+      "simulador_8k_8bit_blanco10": {
+        "estado": "completed",
+        "segundos": 144.1,
+        "codec": "pcm_s16le",
+        "wer": {
+          "raw": 0.7986,
+          "classical": 0.7986,
+          "dae": 0.8056
+        },
+        "hablantes": {
+          "raw": 1,
+          "classical": 1,
+          "dae": 1
+        }
+      }
+    }
+  }
+}
