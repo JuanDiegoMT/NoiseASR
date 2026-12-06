@@ -32,9 +32,10 @@ de 2026:
 | Experimentos | E0 con 10 conversaciones; E1 y E3 con 3 por condición y turnos predichos; E5 |
 | Paquete `speechlab/data/` | Reescrito el 29 de noviembre ([decisión 14](docs/DECISIONS.md)) |
 | Respaldo | Modelos y resultados empaquetados el 5 de diciembre, fuera de Git |
-| Pruebas | El 5 de diciembre: ruff, 51 unitarias, integración, salud y la API de punta a punta con WAV, WebM, MP3 y el simulador, sin fallas ([verificación](docs/VERIFICATION.md)) |
-| Póster | A1 vertical en `docs/Poster_NoiseASR_A1.pptx`, con las cifras de las corridas del 30 de noviembre |
-| Falta | Demostración con micrófono y presentación (entrega: 7 de diciembre) |
+| Pruebas | El 5 de diciembre: ruff, 51 unitarias, integración, salud y la API de punta a punta con WAV, WebM, MP3 y el simulador, sin fallas; desde el 6, una segunda prueba de integración recorre la API web con WAV y WebM ([verificación](docs/VERIFICATION.md)) |
+| Póster | A1 vertical: V1 en `docs/Poster_NoiseASR_A1_v1.pptx` y V2, con la identidad visual de la UNAL, en `docs/Poster_NoiseASR_A1_v2.pptx` |
+| Presentación | 11 diapositivas 16:9 con notas en `docs/Presentacion_NoiseASR.pptx` |
+| Falta | Demostración con micrófono por los autores (entrega: 7 de diciembre) |
 
 WER con turnos predichos, perfil smoke:
 
@@ -190,7 +191,10 @@ python -m ruff check app speechlab scripts experiments tests
 python -m scripts.dsp_demo
 ```
 
-La prueba de integración necesita modelos entrenados y voz con licencia; sin ellos se omite. Las pruebas
+Las pruebas de integración necesitan modelos entrenados y voz con licencia; sin ellos se omiten.
+`tests/integration/test_api_real.py` sube una conversación de prueba en WAV y en WebM (el formato del
+micrófono del navegador) a la misma API que usa la página y revisa las tres ramas, las exportaciones, la
+puntuación contra la referencia y el borrado. Las pruebas
 no descargan corpus. La demostración DSP usa senos sintéticos y no dice nada del reconocimiento.
 
 | ID | Condición | Salidas |
@@ -217,9 +221,15 @@ Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navega
   para la entrega del 7 de diciembre. Sigue la estructura del docente: introducción, problema, objetivos,
   marco teórico, metodología, resultados, análisis, conclusiones, cierre con preguntas y bibliografía.
 - [Preinforme del 30 de noviembre](docs/Preinforme_Proyecto_Final_NoiseASR.docx), como quedó entregado.
-- [Póster A1](docs/Poster_NoiseASR_A1.pptx) (59,4 × 84,1 cm). `python docs/informe/generar_poster.py --pdf`
-  lo arma desde `trazabilidad.json`, exporta el PDF con PowerPoint y lo revisa: 300 ppp, letra de 20 pt o más
-  y fuentes incrustadas.
+- Póster A1 (59,4 × 84,1 cm): [V1](docs/Poster_NoiseASR_A1_v1.pptx) (`generar_poster.py`) y
+  [V2](docs/Poster_NoiseASR_A1_v2.pptx) (`generar_poster_v2.py`), con los colores del escudo, la franja
+  institucional y el hallazgo principal arriba, junto a espectrogramas del audio real de E1. Con `--pdf`
+  exportan el PDF con PowerPoint y lo revisan: 300 ppp, letra de 20 pt o más y fuentes incrustadas.
+- [Presentación](docs/Presentacion_NoiseASR.pptx): 11 diapositivas, una por punto de la estructura del
+  docente, con notas para quien presenta (`generar_diapositivas.py --pdf`).
+- `docs/informe/reconstruir_entrega.ps1` rehace figuras, informe, póster V2 y diapositivas después de una
+  corrida nueva. Las cifras que no están en `trazabilidad.json` (espectrograma real y prueba web) quedan en
+  [trazabilidad_extra.json](docs/informe/trazabilidad_extra.json).
 - Las figuras y cifras se generan con `docs/informe/generar_figuras_preinforme.py` a partir de
   `speechlab/audio` y, con `--datos`, de los manifiestos reales del perfil smoke. Cada cifra queda en
   [trazabilidad.json](docs/informe/trazabilidad.json); la corrida de pruebas, en

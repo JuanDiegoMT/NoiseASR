@@ -44,7 +44,7 @@ from generar_preinforme import ASIGNATURA, AUTORES, ESCUDO, REFERENCIAS, TITULO 
 
 TRAZA = AQUI / "trazabilidad.json"
 FIG = RAIZ / "results" / "poster" / "figuras"
-SALIDA = RAIZ / "docs" / "Poster_NoiseASR_A1.pptx"
+SALIDA = RAIZ / "docs" / "Poster_NoiseASR_A1_v1.pptx"  # versión 1; la 2 la arma generar_poster_v2.py
 REPO = "https://github.com/JuanDiegoMT/NoiseASR"
 PROGRAMA = ""  # programa académico; vacío mientras no se confirme
 FECHA = "7 de diciembre de 2026"
