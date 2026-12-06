@@ -20,7 +20,7 @@ fase 2 (entorno de WSL). Aquí la numeración vuelve a empezar desde lo que falt
 | F4: corpus en `data/` | Smoke listo en `~/NoiseASR/data` | `audit.json`: 1427, 1089 y 92 enunciados; 30 conversaciones |
 | F5: modelos en `artifacts/smoke/` | `dae`, `speaker` y `asr` entrenados; fuera de Git | WER de desarrollo del ASR: 30,66 % con peso 10 |
 | F6: validación y experimentos | Validación pasa; E0, E1, E3 y E5 sin fallas | `artifacts/smoke/validated.json`; corridas en `docs/VERIFICATION.md` |
-| F7: informe y presentación | PR #1 en `main` (5 dic); informe final, póster A1 V1 y V2 y 11 diapositivas en `fase-7-entrega`; pruebas del sistema sin fallas; falta la demo con micrófono por los autores para el 7 dic | `docs/Informe_Proyecto_Final_NoiseASR.docx`, `docs/Poster_NoiseASR_A1_v2.pptx`, `docs/Presentacion_NoiseASR.pptx` |
+| F7: informe y presentación | PR #1 en `main` (5 dic); E1 y E3 rehechos con 10 grabaciones (6 dic); informe final, póster A1 V1 y V2 y 11 diapositivas en `fase-7-entrega`; pruebas del sistema sin fallas; falta la demo con micrófono por los autores para el 7 dic | `docs/Informe_Proyecto_Final_NoiseASR.docx`, `docs/Poster_NoiseASR_A1_v2.pptx`, `docs/Presentacion_NoiseASR.pptx` |
 | Recursos de WSL | 8 núcleos, 7 GiB de RAM (5 libres), 951 GB libres en `/` | `nproc`, `free -g`, `df -h /` |
 
 ## 2. Mapa de fases

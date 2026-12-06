@@ -29,7 +29,7 @@ de 2026:
 | Kaldi | Compilado en el commit fijado ([decisión 15](docs/DECISIONS.md)) |
 | Modelos en `artifacts/smoke/` | `dae`, `speaker` y `asr` entrenados en el clon de WSL; fuera de Git |
 | Validación | `scripts.validate_models` pasó y escribió `artifacts/smoke/validated.json` |
-| Experimentos | E0 con 10 conversaciones; E1 y E3 con 3 por condición y turnos predichos; E5 |
+| Experimentos | E0 con 10 conversaciones (30 nov); E1 y E3 con las mismas 10 por condición y turnos predichos (6 dic); E5 |
 | Paquete `speechlab/data/` | Reescrito el 29 de noviembre ([decisión 14](docs/DECISIONS.md)) |
 | Respaldo | Modelos y resultados empaquetados el 5 de diciembre, fuera de Git |
 | Pruebas | El 5 de diciembre: ruff, 51 unitarias, integración, salud y la API de punta a punta con WAV, WebM, MP3 y el simulador, sin fallas; desde el 6, una segunda prueba de integración recorre la API web con WAV y WebM ([verificación](docs/VERIFICATION.md)) |
@@ -42,9 +42,9 @@ WER con turnos predichos, perfil smoke:
 | Prueba | Sin mejora | Clásica | Autoencoder |
 |---|---|---|---|
 | E0, voz limpia | 20,6 % | 29,8 % | 22,2 % |
-| E1, ruido (21 condiciones sumadas) | 64,2 % | 69,2 % | 58,8 % |
-| E3, 16 kHz y 16 bits, sin ruido | 19,3 % | 28,6 % | 20,8 % |
-| E3, 8 kHz y 8 bits, sin ruido | 55,1 % | 52,1 % | 51,4 % |
+| E1, ruido (21 condiciones sumadas) | 65,6 % | 70,4 % | 59,1 % |
+| E3, 16 kHz y 16 bits, sin ruido | 20,6 % | 29,8 % | 22,2 % |
+| E3, 8 kHz y 8 bits, sin ruido | 56,7 % | 52,7 % | 52,9 % |
 
 En E0, la diferencia entre la señal sin mejora y el autoencoder no es concluyente. Un audio de 290 s pasó
 por las tres ramas en 975 s, pero el sistema contó 1 hablante donde había 2. Los modelos no están en Git:

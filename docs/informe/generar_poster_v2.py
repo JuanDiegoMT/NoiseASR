@@ -230,7 +230,16 @@ def construir(traza, extra):
     eu.rectangulo(slide, 0, y_franja, ANCHO, 18, eu.VERDE_OSC)
     contacto = "github.com/JuanDiegoMT/NoiseASR      " + "      ".join(correo for _, correo in AUTORES)
     eu.texto_simple(slide, M, y_franja, ANCHO - 2 * M, 18, contacto, 22, color=eu.BLANCO, centrado=True)
-    nota = "Cifras de las corridas smoke del 30 de noviembre de 2026; prueba web del 5 de diciembre."
+    from generar_preinforme import fecha_corrida
+
+    runs = c["runs"]
+    nota = (f"Cifras de las corridas smoke: E0 del {fecha_corrida(runs['E0'], False)}; E1 y E3 del "
+            f"{fecha_corrida(runs['E1'], False)} de 2026, con {c['e1_n']} conversaciones; prueba web del 5 de "
+            "diciembre.")
+    if runs["E1"][:8] != runs["E3"][:8]:
+        raise SystemExit("E1 y E3 son de días distintos: ajustar la nota de las cifras")
+    if gp.ancho_mm(nota, 20) > ANCHO - 2 * M:
+        raise SystemExit("La nota de las cifras no cabe en una línea")
     eu.texto_simple(slide, M, y_franja - 10, ANCHO - 2 * M, 8, nota, 20, color=eu.SUAVE)
     if fondo > y_franja - 12:
         raise SystemExit("La nota de las cifras se cruza con el contenido")

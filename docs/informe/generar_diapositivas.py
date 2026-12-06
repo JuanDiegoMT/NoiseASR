@@ -263,7 +263,7 @@ def construir(traza, extra):
         ["Kaldi no compilaba con LAPACK 3.12", "Copia de lapack.h sin el ajuste que fallaba"],
         ["La carpeta speechlab/data no estaba en Git", "Reescrita, con sus pruebas"],
         ["MUSAN pesa 11 GB", "Ruido generado; impulsivo solo en prueba"],
-        ["Poco tiempo de CPU", f"Perfil smoke; E1 y E3 con {c['e1_n']} conversaciones"],
+        ["Poco tiempo de CPU", "Perfil smoke; E1 y E3 de noche, en dos carriles"],
     ], 14, 12.5, izquierda=(0, 1))
 
     # 9 ---- conclusiones y recomendaciones
@@ -283,13 +283,14 @@ def construir(traza, extra):
     assert mejor["wer"] < c["wer_dev"]
     rejilla = [u for u, *_ in mod["agrupamiento"]["rejilla"]]
     assert c["tau"] == max(rejilla), "La frase dice que τ quedó en el borde de la rejilla"
+    assert traza["datos_smoke"]["particiones"]["test"]["hablantes"] == 2, "La frase dice que la prueba tiene 2 hablantes"
     x_m = M + w_c + 12
     dy = subtitulo(s, x_m, ARRIBA + 1, UTIL - w_c - 12, "Mejoras futuras", pt=18)
     vinetas(s, x_m, ARRIBA + 1 + dy, UTIL - w_c - 12, [
         f"Peso del modelo de lenguaje {mejor['peso_lm']}: WER de desarrollo de {eu.pct(c['wer_dev'])} a "
         f"{eu.pct(mejor['wer'])} (ya medido).",
-        *([f"E1 y E3 con las {c['e0_n']} conversaciones, para intervalos más estrechos."]
-          if c["e1_n"] < c["e0_n"] else []),
+        (f"E1 y E3 con las {c['e0_n']} conversaciones, para intervalos más estrechos." if c["e1_n"] < c["e0_n"]
+         else f"Más conversaciones de prueba: hoy son {c['e0_n']}, con solo 2 hablantes."),
         "DAE con ruido real (MUSAN) y más horas de voz.",
         f"Umbrales de agrupamiento mayores que {eu.coma(c['tau'], 2)}, el borde de la rejilla.",
         "Una versión en español.",

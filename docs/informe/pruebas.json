@@ -1,17 +1,19 @@
 {
-  "fecha": "2026-11-30",
+  "fecha": "2026-12-06",
   "entorno": "WSL Ubuntu 24.04, Python 3.11.18, torch 2.15.0+cpu, clon ~/NoiseASR",
-  "commit": "adc63bc fix(asr,benchmark): limite de decodificacion segun la duracion y filas guardadas al avanzar",
+  "commit": "66cb629 Merge pull request #1 from JuanDiegoMT/fase-6-experimentos",
   "comando": "python -m pytest -q -m 'not integration'",
-  "resumen": "51 passed, 1 deselected, 1 warning in 24.38s",
+  "resumen": "51 passed, 1 deselected, 1 warning in 15.69s",
   "conteo": "python -m pytest --collect-only -q -m 'not integration'",
   "lint": "python -m ruff check app speechlab scripts experiments tests: All checks passed!",
-  "health": "python -m scripts.health el 30 de noviembre: exit 0; dae, speaker y asr listos; el resumen opcional con LLM sigue desactivado",
+  "health": "python -m scripts.health el 6 de diciembre: exit 0; dae, speaker y asr listos; el resumen opcional con LLM sigue desactivado",
   "health_texto": "scripts.health terminó con código 0 y, ya con los modelos, marca como listos el autoencoder, el modelo de hablante y el ASR; solo el resumen opcional con un modelo de lenguaje grande sigue desactivado.",
+  "registro": "logs/pruebas_20261206_003229.log del clon de WSL, antes de las corridas de E1 y E3 con 10 grabaciones",
   "integracion": {
-    "fecha": "2026-11-30",
+    "fecha": "2026-12-06",
     "comando": "python -m pytest -q -p no:cacheprovider -m integration",
-    "resumen": "1 passed, 51 deselected, 1 warning in 47.27s"
+    "resumen": "1 passed, 51 deselected, 1 warning in 55.86s",
+    "api_web": "tests/integration/test_api_real.py (WAV y WebM por la API con los modelos), 6 de diciembre: 1 passed, 1 warning in 98.34s"
   },
   "por_archivo": [
     ["tests/unit/test_dsp.py", 19, "STFT de ida y vuelta, máscara de relleno, SNR objetivo por tipo de ruido, energía cero, semilla del zumbido, filtros, PCM exacto, información, canal y anti-aliasing, Viterbi frente a búsqueda exhaustiva y verosimilitud GMM"],

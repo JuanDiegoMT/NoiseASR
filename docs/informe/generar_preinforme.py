@@ -156,6 +156,12 @@ def fecha_es(iso):
     return f"{dia.day} de {MESES[dia.month - 1]} de {dia.year}"
 
 
+def fecha_corrida(run, con_anio=True):
+    """Id de corrida «20261206_003353_dbd9b4» -> «6 de diciembre de 2026» (o «6 de diciembre»)."""
+    texto = fecha_es(f"{run[:4]}-{run[4:6]}-{run[6:8]}")
+    return texto if con_anio else texto.rsplit(" de ", 1)[0]
+
+
 # ------------------------------------------------------------------ MathML
 def terminar(tag, *contenido):
     return f"<{tag}>" + "".join(contenido) + f"</{tag}>"
@@ -211,8 +217,8 @@ RUIDOS = {"white": "blanco", "pink": "rosa", "hum": "zumbido", "impulsive": "imp
 RAMAS_ES = {"raw": "Sin mejora", "classical": "Clásica", "dae": "Autoencoder"}
 RAMA_TEXTO = {"raw": "la rama sin mejora", "classical": "la rama clásica", "dae": "la rama del autoencoder"}
 RUIDOS_E1 = {"white": "ruido blanco", "hum": "zumbido", "environment": "ruido impulsivo de prueba"}
-FECHA_MEDICION = "30 de noviembre de 2026"  # entrenamiento y corridas del benchmark
-FECHA_ESTADO = "5 de diciembre de 2026"  # estado revisado para esta versión (PR #1 ya en main)
+FECHA_MEDICION = "30 de noviembre de 2026"  # entrenamiento de los modelos (la fecha de cada corrida sale de su id)
+FECHA_ESTADO = "6 de diciembre de 2026"  # estado revisado para esta versión (E1 y E3 rehechos con 10 grabaciones)
 FECHA_ENTREGA = "7 de diciembre de 2026"
 
 
@@ -1132,13 +1138,14 @@ class Informe:
                        ["P3", "Autoencoder con Adam", p3],
                        ["P4", "VAD, modelo de hablante y agrupamiento", p4],
                        ["P5", "Tubería de tres ramas", p5],
-                       ["P6", "API y página local", "Pruebas pasan; falta la demostración con micrófono"],
+                       ["P6", "API y página local", "Pruebas pasan, también de punta a punta con los modelos, en WAV "
+                                                    "y en WebM; falta la demostración con micrófono"],
                        ["P7", "Benchmark y reportes", p7],
                        ["P8", "Extensiones", "GMM y Viterbi didácticos hechos; Huffman y códigos de canal diferidos"],
                    ], [1.4, 4.9, 9.6], etiqueta="tab:fases")
-        self.p("El estado sale de las pruebas y registros de esta copia, anotados en docs/VERIFICATION.md el 29 y el "
-               "30 de noviembre, y de docs/STATUS.md para el trabajo hecho antes en el equipo original.",
-               izquierda=True)
+        self.p("El estado sale de las pruebas y registros de esta copia, anotados en docs/VERIFICATION.md entre el 29 "
+               f"de noviembre y el {FECHA_ESTADO}, y de docs/STATUS.md para el trabajo hecho antes en el equipo "
+               "original.", izquierda=True)
 
         self.h("5.2 Herramientas y materiales", 2)
         self.tabla("Herramientas y materiales usados.", ["Elemento", "Detalle"], [
@@ -1238,9 +1245,16 @@ class Informe:
             ["E6", "Reuniones AMI", "WER, DER, cpWER", "Si hay tiempo"],
             ["E8", "Solapamiento y turnos cortos", "Límites", "Si hay tiempo"],
         ], [1.4, 6.8, 4.6, 3.1], etiqueta="tab:matriz")
+        n13 = {x: (self.exp(x) or {}).get("grabaciones") for x in ("E1", "E3")}
+        e0n = (self.exp("E0") or {}).get("grabaciones")
+        if n13["E1"] and n13["E1"] == n13["E3"]:
+            cuantas = (f"con las mismas {n13['E1']} grabaciones" if n13["E1"] == e0n
+                       else f"con {n13['E1']} grabaciones")
+        else:
+            cuantas = "con las grabaciones que permitió el tiempo de CPU"
         self.p("E1 tiene 21 condiciones y E3 tiene 18, y cada condición corre las tres ramas. Por eso se empieza "
                "con un piloto de E0 sobre una grabación para medir el tiempo real; después se corren E0 y E5 "
-               "completos, y E1 y E3 con tres grabaciones y turnos predichos. Todo recorte se declara junto a sus "
+               f"completos, y E1 y E3 {cuantas} y turnos predichos. Todo recorte se declara junto a sus "
                "resultados. En el perfil smoke, la condición «ambiental» de E1 usa el ruido impulsivo generado de "
                "prueba.")
 
@@ -1268,8 +1282,13 @@ class Informe:
                              + (self.lista_es([x for x in ("E0", "E1", "E3", "E5") if self.exp(x)])
                                 if any(self.exp(x) for x in ("E0", "E1", "E3", "E5")) else "en curso"),
              "results/ y docs/VERIFICATION.md"],
-            ["5 dic.", "PR #1 fusionado en main, respaldo de modelos y resultados, y este informe",
-             "Commit 66cb629 y esta versión"],
+            ["5 dic.", "PR #1 fusionado en main, respaldo de modelos y resultados, informe final y pruebas de la "
+                       "API de punta a punta", "Commit 66cb629 y docs/VERIFICATION.md"],
+            *([[f"{fecha_corrida(self.exp('E1')['run'], False).replace(' de diciembre', ' dic.')}, madrugada",
+                f"E1 y E3 rehechos con {self.exp('E1')['grabaciones']} grabaciones, en dos carriles; esta versión",
+                f"results/{self.exp('E1')['run']} y results/{self.exp('E3')['run']}"]]
+              if self.exp("E1") and self.exp("E3") and self.exp("E1")["run"][:8] == self.exp("E3")["run"][:8]
+              and self.exp("E1")["run"][:8] > "20261205" else []),
             ["7 dic.", "Entrega: informe final, póster y presentación", "Word, PDF, póster y diapositivas"],
         ], [2.6, 7.6, 5.7], etiqueta="tab:cronograma")
         self.tabla("Riesgos identificados y respuesta prevista.", ["Riesgo", "Efecto", "Respuesta"], [
@@ -1345,6 +1364,11 @@ class Informe:
                + (f"Con los modelos ya entrenados se corrió aparte, el {fecha_es(integracion['fecha'])}, con "
                   f"{integracion['comando']}, y terminó con «{integracion['resumen']}». " if integracion
                   else "Se correrá después del entrenamiento. ")
+               + (f"Una segunda prueba de integración, {integracion['api_web'].split(' (')[0]}, sube una "
+                  "conversación de prueba en WAV y en WebM (el formato del micrófono del navegador) a la misma API "
+                  "que usa la página y revisa las tres ramas, las exportaciones, la puntuación contra la referencia "
+                  f"y el borrado: {integracion['api_web'].split(': ', 1)[1]}. "
+                  if integracion and integracion.get("api_web") else "")
                + "ruff no encontró problemas («All checks passed!»). "
                + pr.get("health_texto", "scripts.health terminó con código 0, aunque reporta como faltantes los "
                                         "modelos y los binarios de Kaldi, que todavía no existen.")
@@ -1878,10 +1902,22 @@ class Informe:
             crece = len(rtf) == 3 and all(rtf["E0"].get(r, 0) < rtf["E1"].get(r, 0) < rtf["E3"].get(r, 0)
                                           for r in RAMAS_ES)
             self.p((f"El RTF medio creció de E0 a E1 y a E3 en las tres ramas, hasta {dec(maximo, 2)}." if crece
-                    else f"El RTF medio llegó como máximo a {dec(maximo, 2)}.")
-                   + " E0 y E3 corrieron a la vez que E1, en la misma CPU de "
-                   "8 núcleos y con un hilo por corrida, así que estos tiempos incluyen esa competencia y no son el "
-                   "costo de una rama sola.")
+                    else f"El RTF medio llegó como máximo a {dec(maximo, 2)}.") + " " + self.carriles()
+                   + ", en la misma CPU de 8 núcleos y con un hilo por corrida, así que estos tiempos incluyen esa "
+                   "competencia y no son el costo de una rama sola.")
+
+    def limite(self, x):
+        """« --limit n» si la corrida usó menos grabaciones que E0; vacío si usó todas."""
+        n, todas = (self.exp(x) or {}).get("grabaciones"), (self.exp("E0") or {}).get("grabaciones")
+        return f" --limit {n}" if n and todas and n < todas else ""
+
+    def carriles(self):
+        """Qué corridas compartieron la CPU, según la fecha de cada una."""
+        runs = {x: (self.exp(x) or {}).get("run") for x in ("E0", "E1", "E3")}
+        if all(runs.values()) and runs["E1"][:8] == runs["E3"][:8] != runs["E0"][:8]:
+            return (f"E0 corrió el {fecha_corrida(runs['E0'], False)} a la vez que una primera corrida de E1, y E1 y "
+                    f"E3 corrieron juntos el {fecha_corrida(runs['E1'], False)}")
+        return "E0 y E3 corrieron a la vez que E1"
 
     def der_e1(self, tabla, bajo):
         """Por qué la DER de E1 cambia poco con la SNR: cobertura de voz, falsa alarma y confusión."""
@@ -2308,11 +2344,11 @@ class Informe:
                      "    --experiments E0 --limit 1",
                      "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml --experiments E0 E5",
                      "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml \\",
-                     "    --experiments E1 --limit 3 --turns predicted",
+                     f"    --experiments E1{self.limite('E1')} --turns predicted",
                      "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml \\",
-                     "    --experiments E3 --limit 3 --turns predicted"])
+                     f"    --experiments E3{self.limite('E3')} --turns predicted"])
         self.p("Los pasos de entrenamiento y los experimentos tardan horas en CPU"
-               + ("; en esta versión E1 corrió en un carril y E0, E5 y E3 en otro, con un hilo cada uno"
+               + (f"; en esta versión {self.carriles()}, en dos carriles con un hilo cada uno"
                   if self.exp("E1") and self.exp("E0") else "") + ". Si una corrida se detiene, "
                "python -m scripts.rebuild_report results/<corrida> arma su reporte con las filas guardadas. Para "
                "regenerar las figuras y este documento, en Windows con Word, se indica la carpeta data/ del clon que "

@@ -1,16 +1,16 @@
 {
   "espectrograma": {
-    "run": "20261130_122149_61a8ac",
+    "run": "20261206_003353_dbd9b4",
     "condicion": "white_10dB",
     "grabacion": "syn_test_0000",
     "desde_s": 0.0,
     "hasta_s": 6.0,
     "ruido_texto": "ruido blanco a 10 dB",
     "archivos": {
-      "limpia": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261130_122149_61a8ac\\audio\\E1\\white_10dB\\syn_test_0000\\clean_reference.wav",
-      "ruido": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261130_122149_61a8ac\\audio\\E1\\white_10dB\\syn_test_0000\\condition.wav",
-      "dae": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261130_122149_61a8ac\\audio\\E1\\white_10dB\\syn_test_0000\\predicted\\dae.wav",
-      "classical": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261130_122149_61a8ac\\audio\\E1\\white_10dB\\syn_test_0000\\predicted\\classical.wav"
+      "limpia": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261206_003353_dbd9b4\\audio\\E1\\white_10dB\\syn_test_0000\\clean_reference.wav",
+      "ruido": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261206_003353_dbd9b4\\audio\\E1\\white_10dB\\syn_test_0000\\condition.wav",
+      "dae": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261206_003353_dbd9b4\\audio\\E1\\white_10dB\\syn_test_0000\\predicted\\dae.wav",
+      "classical": "\\\\wsl.localhost\\Ubuntu-24.04\\home\\asus_rog\\NoiseASR\\results\\20261206_003353_dbd9b4\\audio\\E1\\white_10dB\\syn_test_0000\\predicted\\classical.wav"
     },
     "snr_db": {
       "ruido": 10.0,
