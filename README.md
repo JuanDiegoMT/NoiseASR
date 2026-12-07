@@ -220,6 +220,9 @@ Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navega
 - [Informe final en Word](docs/Informe_Proyecto_Final_NoiseASR.docx), versión del 5 de diciembre de 2026
   para la entrega del 7 de diciembre. Sigue la estructura del docente: introducción, problema, objetivos,
   marco teórico, metodología, resultados, análisis, conclusiones, cierre con preguntas y bibliografía.
+- [Informe resumido para imprimir](docs/Informe_Resumido_NoiseASR.docx): 15 páginas con la misma estructura y
+  las mismas cifras, sin anexos ni tablas largas (`docs/informe/generar_informe_resumido.py --sobrescribir` y
+  luego `revisar_word.ps1 -Documento docs/Informe_Resumido_NoiseASR.docx -Pdf`).
 - [Preinforme del 30 de noviembre](docs/Preinforme_Proyecto_Final_NoiseASR.docx), como quedó entregado.
 - Póster A1 (59,4 × 84,1 cm): [V1](docs/Poster_NoiseASR_A1_v1.pptx) (`generar_poster.py`) y
   [V2](docs/Poster_NoiseASR_A1_v2.pptx) (`generar_poster_v2.py`), con los colores del escudo, la franja
