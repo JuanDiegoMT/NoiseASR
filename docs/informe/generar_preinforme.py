@@ -989,9 +989,10 @@ class Informe:
                "distancia euclídea al cuadrado:")
         self.eq(sub(i("d"), row(i("i"), i("j"))), o("="), n(1), o("−"), e("i"), o("·"), e("j"), o("="), frac(n(1), n(2)),
                 sup(norma(e("i"), o("−"), e("j")), n(2)))
-        self.p("cluster_embeddings agrupa las ventanas por enlace promedio. Parte de un grupo por ventana y une los "
-               "dos grupos A y B más cercanos según la distancia media entre sus miembros, mientras esa distancia "
-               "sea menor que el umbral τ = 0,35:")
+        agr = self.t.get("modelos", {}).get("agrupamiento")
+        umbral = f" Las corridas usan τ = {num(agr['umbral'], 2)}, calibrado en desarrollo." if agr else ""
+        self.p("cluster_embeddings une por enlace promedio los grupos cuya distancia media es menor que τ. "
+               f"Sin calibración, la configuración usa τ = 0,35.{umbral} La ecuación expresa esa distancia.")
         self.eq(i("D"), paren(i("A"), o(","), i("B")), o("="), frac(n(1), row(absv(i("A")), absv(i("B")))),
                 suma(row(i("i"), o("∈"), i("A")), suma(row(i("j"), o("∈"), i("B")), sub(i("d"), row(i("i"), i("j"))))))
         self.p("El número de hablantes es el número de grupos al final; no se fija de antemano. Para formar turnos, "
@@ -1016,8 +1017,8 @@ class Informe:
                 corch(ln(i("p"), paren(i("O"), o("|"), i("W"))), o("+"), i("λ"), ln(i("P"), paren(i("W"))),
                       o("−"), sub(i("p"), tx("ins")), absv(i("W"))))
         self.p("p(O|W) es el modelo acústico y P(W) el modelo de lenguaje. λ = 10 es su peso, equivalente a una "
-               "escala acústica de 0,1, y pᵢₙₛ es la penalización por palabra, 0 por defecto. Estos valores aún no "
-               "se ajustaron con datos de desarrollo.")
+               "escala acústica de 0,1, y pᵢₙₛ es la penalización por palabra, 0 por defecto. Las corridas "
+               "mantuvieron estos valores. La sección 6.9 informa la búsqueda en desarrollo.")
         self.citar("Kaldi calcula los MFCC con tramas de 25 ms y salto de 10 ms: preénfasis, ventana, espectro de "
                    "potencia, banco mel, logaritmo y transformada coseno discreta (DCT) de las B energías del "
                    "banco", "davis", "kaldifeat", final=":")
@@ -1701,11 +1702,11 @@ class Informe:
                    "umbral podría estar por encima, así que conviene ampliar la búsqueda.")
         if asr and asr.get("defecto_dev"):
             d = asr["defecto_dev"]
-            self.p(f"La WER del ASR se mide en dev-clean-2 ({num(d['palabras'], 0)} palabras): enunciados sueltos de "
-                   "voz leída y limpia, con la segmentación de referencia. Es una cota optimista para las "
-                   "conversaciones, que además pasan por detección de voz y diarización. Los experimentos usan la "
-                   f"configuración por defecto, λ = {num(asr['decode']['lm_weight'], 0)} y penalización "
-                   f"{num(asr['decode']['word_insertion_penalty'], 0)}, no la mejor de la rejilla.")
+            self.p(f"La WER de {pct(d['wer'])} en dev-clean-2 ({num(d['palabras'], 0)} palabras) es una referencia de "
+                   "desarrollo con voz leída limpia y segmentación de referencia. Las pruebas de conversaciones "
+                   "incluyen detección de voz y diarización. Los experimentos usan los valores por defecto "
+                   f"λ = {num(asr['decode']['lm_weight'], 0)} y penalización de inserción "
+                   f"{num(asr['decode']['word_insertion_penalty'], 0)}.")
         v = m.get("validacion")
         if v:
             self.p(f"scripts.validate_models procesó la conversación {v['grabacion']} con las tres ramas y escribió "
@@ -1718,7 +1719,8 @@ class Informe:
             self.p("Todavía no hay resultados del benchmark: las celdas de WER y DER se llenarán solo con sus "
                    "salidas reales.")
             return
-        self.p("Los experimentos usan las conversaciones de prueba, con hablantes y ruido no vistos al entrenar. "
+        self.p("Los experimentos usan conversaciones de hablantes reservados para prueba. El ruido impulsivo "
+               "también se reservó para prueba. "
                "Cada condición pasa por las tres ramas con los mismos modelos congelados. La WER compara el texto "
                "de toda la conversación en orden temporal, sin mirar el hablante; la DER usa un collar de 0,25 s. "
                "Las tasas suman errores y denominadores de todas las grabaciones de la condición.")
@@ -1771,7 +1773,8 @@ class Informe:
             alto, bajo = h["e1_snr"]
             self.p(f"La {self.nro('fig:fig_09_ruido_e1')} muestra E1: ruido blanco, zumbido e impulsivo de prueba de "
                    f"{num(bajo, 0)} a {num(alto, 0)} dB, con {self.exp('E1')['grabaciones']} conversaciones por "
-                   f"condición y turnos predichos. La {self.nro('tab:e1')} da los valores.")
+                   f"condición y turnos predichos. La rama clásica usa el pasabanda de 100 a 3800 Hz. "
+                   f"El notch de 60 Hz se evalúa como control sintético. La {self.nro('tab:e1')} da los valores.")
             n1 = self.exp("E1")["grabaciones"]
             bandas = (f" Las bandas son intervalos de confianza del 95 % por remuestreo de las {n1} grabaciones "
                       "(1000 réplicas, semilla 42)." if self.exp("E1").get("ic95") else "")
@@ -2217,14 +2220,15 @@ class Informe:
         if "e1" in h and None not in h["e1_total"].values():
             t = h["e1_total"]
             comparacion = "menor" if t["dae"] < t["classical"] else "mayor" if t["dae"] > t["classical"] else "igual"
-            respuesta = (f"Sobre la pregunta de investigación: en el perfil smoke, el autoencoder tuvo una WER total "
+            respuesta = (f"En el perfil smoke, el autoencoder tuvo una WER total "
                          f"{comparacion} que la del filtrado clásico en E1 ({pct(t['dae'])} frente a "
-                         f"{pct(t['classical'])}; sin mejora, {pct(t['raw'])})")
-            if "e0" in h and None not in (h["e0"]["dae"]["rtf"], h["e0"]["classical"]["rtf"]):
-                respuesta += (f", con un costo de cómputo de RTF {dec(h['e0']['dae']['rtf'], 2)} frente a "
-                              f"{dec(h['e0']['classical']['rtf'], 2)} en E0")
-            respuesta += (". Es una respuesta para este perfil pequeño, con 2 hablantes de prueba; el perfil final "
-                          "debe confirmarla.")
+                         f"{pct(t['classical'])}, con {pct(t['raw'])} en la rama sin mejora)")
+            rtf = (self.exp("E1") or {}).get("rtf_ramas", {})
+            if all(rtf.get(r) is not None for r in RAMAS_ES):
+                respuesta += (f". En E1, los RTF medios fueron {dec(rtf['raw'], 2)} sin mejora, "
+                              f"{dec(rtf['classical'], 2)} con el filtro clásico y {dec(rtf['dae'], 2)} con el "
+                              "autoencoder. E1 y E3 se ejecutaron en paralelo")
+            respuesta += ". El resultado corresponde al perfil smoke, con 2 hablantes de prueba."
         self.p("Además, el cálculo de E5 muestra que un PCM de 256 kbit/s no cabe en un enlace ideal de 8 kHz y "
                f"20 dB, cuya capacidad es {k['capacidad']} kbit/s. " + respuesta)
         self.h("8.2 Recomendaciones y trabajo futuro", 2)
@@ -2342,7 +2346,8 @@ class Informe:
                      "python -m pytest -q -m integration",
                      "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml \\",
                      "    --experiments E0 --limit 1",
-                     "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml --experiments E0 E5",
+                     "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml \\",
+                     "    --experiments E0 E5",
                      "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml \\",
                      f"    --experiments E1{self.limite('E1')} --turns predicted",
                      "python -m speechlab.evaluation.benchmark --config configs/smoke.yaml \\",
@@ -2357,8 +2362,10 @@ class Informe:
                      "    --datos <carpeta data/ del clon> --commit-datos <commit>",
                      "python docs/informe/generar_preinforme.py --sobrescribir",
                      "powershell -File docs/informe/revisar_word.ps1 -Pdf"])
-        self.p(f"En esta versión, la carpeta fue la del clon de WSL vista desde Windows (\\\\wsl.localhost\\...) y el "
-               f"commit fue {self.t['datos_smoke']['commit']}.")
+        self.p(f"Los datos históricos se prepararon en el clon WSL con el commit "
+               f"{self.t['datos_smoke']['commit']}. La tabla de la aplicación se consulta en trazabilidad_extra.json. "
+               "Regenerar esa tabla a partir de una corrida requiere un registro logs/prueba_api_*.json sin fallas. "
+               "El historial identifica el registro y la prueba HTTP que lo produjo (docs/VERIFICATION.md).")
 
         self.h("Anexo B. Mapa del código")
         self.tabla("Carpetas principales del repositorio.", ["Carpeta", "Contenido"], [

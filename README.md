@@ -217,7 +217,14 @@ Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navega
 
 ## Informe del proyecto
 
-- [Informe final en Word](docs/Informe_Proyecto_Final_NoiseASR.docx), versión del 5 de diciembre de 2026
+- [Informe final revisado en PDF](docs/entrega_final/Informe_Proyecto_Final_NoiseASR.pdf): 57 páginas.
+- [Presentación extendida en PowerPoint](docs/entrega_final/NoiseASR_Presentacion_Revisada_23min.pptx):
+  24 diapositivas con notas para una exposición de unos 23 minutos.
+- [Guion oral en Word](docs/entrega_final/NoiseASR_Guion_Oral_Revisado_23min.docx): tiempos, reparto entre
+  los dos expositores e indicaciones para presentar las figuras.
+- [Video resumen](https://github.com/JuanDiegoMT/NoiseASR/releases/tag/entrega-final-2026-12-08):
+  3 min 12 s, con narración sintética local en español. El MP4 está adjunto a la entrega de GitHub.
+- [Informe final en Word](docs/Informe_Proyecto_Final_NoiseASR.docx), versión del 6 de diciembre de 2026
   para la entrega del 7 de diciembre. Sigue la estructura del docente: introducción, problema, objetivos,
   marco teórico, metodología, resultados, análisis, conclusiones, cierre con preguntas y bibliografía.
 - [Informe resumido para imprimir](docs/Informe_Resumido_NoiseASR.docx): 15 páginas con la misma estructura y
@@ -228,11 +235,15 @@ Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navega
   [V2](docs/Poster_NoiseASR_A1_v2.pptx) (`generar_poster_v2.py`), con los colores del escudo, la franja
   institucional y el hallazgo principal arriba, junto a espectrogramas del audio real de E1. Con `--pdf`
   exportan el PDF con PowerPoint y lo revisan: 300 ppp, letra de 20 pt o más y fuentes incrustadas.
-- [Presentación](docs/Presentacion_NoiseASR.pptx): 11 diapositivas, una por punto de la estructura del
+- [Presentación breve](docs/Presentacion_NoiseASR.pptx): 11 diapositivas, una por punto de la estructura del
   docente, con notas para quien presenta (`generar_diapositivas.py --pdf`).
 - `docs/informe/reconstruir_entrega.ps1` rehace figuras, informe, póster V2 y diapositivas después de una
   corrida nueva. Las cifras que no están en `trazabilidad.json` (espectrograma real y prueba web) quedan en
   [trazabilidad_extra.json](docs/informe/trazabilidad_extra.json).
+- Para consultar las cifras de la prueba web, usa la traza versionada. Para regenerar su tabla en las
+  diapositivas, el generador requiere un `logs/prueba_api_*.json` sin fallas en el clon de WSL.
+  El registro histórico `logs/prueba_api_20261205_161600.json` se obtuvo con una prueba HTTP fuera de Git.
+  El [registro de verificación](docs/VERIFICATION.md) documenta la grabación, los formatos y los resultados.
 - Las figuras y cifras se generan con `docs/informe/generar_figuras_preinforme.py` a partir de
   `speechlab/audio` y, con `--datos`, de los manifiestos reales del perfil smoke. Cada cifra queda en
   [trazabilidad.json](docs/informe/trazabilidad.json); la corrida de pruebas, en
