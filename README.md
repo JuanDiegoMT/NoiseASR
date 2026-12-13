@@ -222,8 +222,10 @@ Protocolo completo en [experimentos](docs/EXPERIMENTS.md) y lista para el navega
   24 diapositivas con notas para una exposición de unos 23 minutos.
 - [Guion oral en Word](docs/entrega_final/NoiseASR_Guion_Oral_Revisado_23min.docx): tiempos, reparto entre
   los dos expositores e indicaciones para presentar las figuras.
-- [Video resumen](https://github.com/JuanDiegoMT/NoiseASR/releases/tag/entrega-final-2026-12-08):
-  3 min 12 s, con narración sintética local en español. El MP4 está adjunto a la entrega de GitHub.
+- [Video final con demostración de dos hablantes (MP4)](https://github.com/JuanDiegoMT/NoiseASR/releases/download/video-final-2026-12-12/NoiseASR_Proyecto_y_Demo_con_Dos_Hablantes.mp4):
+  2 min 36 s, 1080p. Incluye una comparación entre el audio y la transcripción en 1:28, y una prueba
+  de diarización con dos voces de Mini LibriSpeech desde 1:49. El video está disponible en la
+  [entrega de GitHub](https://github.com/JuanDiegoMT/NoiseASR/releases/tag/video-final-2026-12-12).
 - [Informe final en Word](docs/Informe_Proyecto_Final_NoiseASR.docx), versión del 6 de diciembre de 2026
   para la entrega del 7 de diciembre. Sigue la estructura del docente: introducción, problema, objetivos,
   marco teórico, metodología, resultados, análisis, conclusiones, cierre con preguntas y bibliografía.

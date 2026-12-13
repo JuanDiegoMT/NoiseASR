@@ -140,3 +140,8 @@ Runs on the WSL clone `~/NoiseASR`; logs, `artifacts/` and `results/` stay outsi
 * Exported a separate 3:12 summary video at 1280 × 720 (H.264 video and AAC audio). The narration was synthesized locally in Spanish and is identified on the title card. The video uses the existing spectrogram and benchmark results. The four delivery files are in the local `entrega_revisada/` directory. The submitted poster was preserved.
 
 * Prepared the GitHub delivery under `docs/entrega_final/`. SHA-256 checks confirmed that the three tracked deliverables match the local final copies byte for byte. The PDF has 57 pages, and the PowerPoint and Word packages passed ZIP integrity checks. The README links to the documentation and the release reserved for the MP4.
+
+## Final demonstration video — 12 December 2026
+
+* The final video runs 2:36 at 1920 × 1080. It retains the recorded transcription comparison at 1:28 and adds the diarization example at 1:49. The added audio comes from `syn_test_0001`, E1 `hum_10dB`, run `20261206_003353_dbd9b4`, excerpt 25.05–37.50 s. The archived DAE output assigns the two displayed voices to `SPEAKER_02` and `SPEAKER_01`. It estimated two speakers with no count supplied. The full recording had 25.14% diarization error.
+* The reference timings and saved JSON were checked against their RTTM files. The exported audio was checked against both voices of the example. The MP4 SHA-256 is `606de7f5d5e6dba2aab74eb0f84e378ca39a19e707f8b539727ec9e970629ede`.
